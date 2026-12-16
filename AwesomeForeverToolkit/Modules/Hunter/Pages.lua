@@ -12,9 +12,12 @@ root.Window:RegisterPage({
             local kind, label = item[1], item[2]
             layout:Heading(label)
             layout:Text(kind == "mongoose"
-                and "Combat opportunity; ignores cooldowns like Overpower."
+                and "Combat opportunity; ignores the GCD. By default it respects its own cooldown."
                 or "Combat opportunity; ignores the GCD but respects its own cooldown, like Revenge.")
             layout:Field("Checkbox", kind .. "GlowEnabled", "Enable " .. label .. " glow")
+            if kind == "mongoose" then
+                layout:Field("Checkbox", "mongooseIgnoreCooldown", "Glow while Mongoose Bite is on cooldown")
+            end
             root.DisplayLocation.Create(layout, addon.Config, kind, "ChoiceDropdown")
             layout:Field("Checkbox", kind .. "NativeColor", "Use Blizzard native glow")
             layout:Field("Color", kind .. "GlowColor", "Custom glow color")

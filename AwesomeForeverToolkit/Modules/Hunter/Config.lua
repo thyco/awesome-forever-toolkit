@@ -15,6 +15,7 @@ local defaults = {
     mongooseButton = 3,
     mongooseNativeColor = true,
     mongooseGlowColor = "ffffd24a",
+    mongooseIgnoreCooldown = false,
     counterattackGlowEnabled = true,
     counterattackOverlayEnabled = true,
     counterattackBar = 0,

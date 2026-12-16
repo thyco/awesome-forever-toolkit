@@ -11,10 +11,16 @@ world.cooldowns[61304] = { isActive = true, startTime = 100, duration = 1.5 }
 H.equal(spells.Evaluate("mongoose").ready, true, "matching GCD does not block")
 
 world.cooldowns[1495] = { isActive = true, startTime = 99, duration = 5 }
-H.equal(spells.Evaluate("mongoose").ready, true, "Mongoose opportunity ignores its own cooldown like Overpower")
+H.equal(spells.Evaluate("mongoose").ready, false, "Mongoose own cooldown blocks by default")
+
+world.config.mongooseIgnoreCooldown = true
+H.equal(spells.Evaluate("mongoose").ready, true, "Mongoose opportunity ignores its own cooldown when enabled")
 
 world.cooldowns[1495] = { isActive = true, startTime = world.secret, duration = world.secret }
-H.equal(spells.Evaluate("mongoose").ready, true, "unknown cooldown does not suppress a known Mongoose opportunity")
+H.equal(spells.Evaluate("mongoose").ready, true, "unknown cooldown does not suppress a known Mongoose opportunity when enabled")
+
+world.config.mongooseIgnoreCooldown = false
+H.equal(spells.Evaluate("mongoose").ready, false, "unknown Mongoose cooldown stays dark by default")
 
 world.cooldowns[1495] = { isActive = false }
 world.cooldowns[61304] = nil
@@ -50,7 +56,10 @@ world.env.C_Spell.GetSpellCooldownDuration = function()
     return { HasSecretValues = function() return false end, IsZero = function() return false end,
         HasExpired = function() return false end }
 end
-H.equal(spells.Evaluate("mongoose").ready, true, "Mongoose opportunity also ignores a readable own duration object")
+H.equal(spells.Evaluate("mongoose").ready, false, "readable own duration object blocks Mongoose by default")
+world.config.mongooseIgnoreCooldown = true
+H.equal(spells.Evaluate("mongoose").ready, true, "Mongoose opportunity also ignores a readable own duration object when enabled")
+world.config.mongooseIgnoreCooldown = false
 
 world.env.C_Spell.GetSpellCooldownDuration = nil
 world.cooldowns[1495] = { isActive = false }

@@ -238,7 +238,8 @@ function ReactiveSpells.Evaluate(kind)
         local signal, cooldown = signalFor(id), cooldownFor(id)
         local opportunity = signal == "usable" or signal == "low-power"
         local cached = ReactiveSpells.procUsable[id]
-        local cooldownAllows = kind == "mongoose" or cooldown == "ready"
+        local cooldownAllows = cooldown == "ready"
+            or (kind == "mongoose" and addon.Config.Get("mongooseIgnoreCooldown") == true)
 
         if deadline or not cooldownAllows or signal == "unknown" then
             ReactiveSpells.procUsable[id] = nil

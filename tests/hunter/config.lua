@@ -7,6 +7,7 @@ hunter.Config.Initialize()
 
 assert(hunter.Config.Get("mongooseBar") == 3, "legacy settings must not be imported")
 assert(hunter.Config.Get("mongooseGamepadPage") == 0)
+assert(hunter.Config.Get("mongooseIgnoreCooldown") == false, "Mongoose respects its cooldown by default")
 assert(hunter.Config.CanSet("mongooseGamepadPage", 3))
 assert(not hunter.Config.CanSet("mongooseGamepadPage", 4))
 assert(hunter.Config.CanSet("counterattackGamepadButton", 8))
