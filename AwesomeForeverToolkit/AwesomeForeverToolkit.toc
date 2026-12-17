@@ -48,6 +48,7 @@ Modules/Quests/Titles.lua
 Modules/Quests/Order.lua
 Modules/Quests/Viewport.lua
 Modules/Quests/Groups.lua
+Modules/Quests/Overlap.lua
 Modules/Warrior/Module.lua
 Modules/Warrior/Config.lua
 Modules/Warrior/Services/Stance.lua

@@ -149,6 +149,7 @@ function addon:Start()
         end
     end)
     self:RequestRefresh()
+    if self.TrackerOverlap then self.TrackerOverlap:Start() end
 end
 
 function addon:Diagnostics(command)
@@ -189,6 +190,7 @@ function addon:Diagnostics(command)
     print('Zone layout fallbacks: ' .. self.Groups.skipped)
     self.Groups:Diagnostics()
     if self.Order.failure then print('Quest sorting: ' .. self.Order.failure) end
+    if self.TrackerOverlap then self.TrackerOverlap:Diagnostics() end
     if type(issecurevariable) == 'function' and QuestObjectiveTracker then
         for _, method in ipairs({'Update', 'GetContentsHeight', 'BuildQuestWatchInfos', 'EnumQuestWatchData', 'OnBlockHeaderClick'}) do
             local ok, secure, source = pcall(issecurevariable, QuestObjectiveTracker, method)
