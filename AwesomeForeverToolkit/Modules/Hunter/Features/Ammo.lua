@@ -21,6 +21,7 @@ function Ammo:Initialize()
     addon.AmmoIcon:Initialize()
     local frame = CreateFrame("Frame")
     self.frame = frame
+    if root.Perf then root.Perf.Instrument(frame, "Hunter.Ammo") end
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "BAG_UPDATE_DELAYED",
         "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED" }) do
         frame:RegisterEvent(event)

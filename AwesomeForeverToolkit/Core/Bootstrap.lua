@@ -14,6 +14,11 @@ SlashCmdList.AWESOMEFOREVERTOOLKIT = function(message)
         return
     end
 
+    if command == "perf" and addon.Perf then
+        addon.Perf.Command(rest)
+        return
+    end
+
     local module = command == "quests" and addon.modules.Quests
         or command == "warrior" and addon.modules.Warrior
         or command == "hunter" and addon.modules.Hunter

@@ -20,6 +20,7 @@ function Happiness:Initialize()
     addon.PetHappinessIcon:Initialize()
     local frame = CreateFrame("Frame")
     self.frame = frame
+    if root.Perf then root.Perf.Instrument(frame, "Hunter.PetHappiness") end
     for _, event in ipairs({ "UNIT_HAPPINESS", "UNIT_PET", "UNIT_FLAGS", "PET_UI_UPDATE",
         "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "PLAYER_REGEN_ENABLED" }) do
         frame:RegisterEvent(event)

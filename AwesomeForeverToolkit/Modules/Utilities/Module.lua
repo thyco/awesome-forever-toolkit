@@ -50,9 +50,19 @@ function addon:Refresh(discover, rebuild, refreshCooldown)
         return
     end
 
+    local perf = root.Perf and root.Perf.enabled and root.Perf
     for _, feature in ipairs(self.features) do
         if feature:Enabled() and (feature ~= self.CooldownGrey or refreshCooldown ~= false) then
-            feature:Refresh(discover, rebuild)
+            if perf then
+                local name = "feature"
+                for _, key in ipairs({ "RangeCheck", "QueuedAttackGlow", "CooldownGrey", "BarClickThrough" }) do
+                    if self[key] == feature then name = key end
+                end
+                perf.Measure(name .. (discover and " +discover" or "") .. (rebuild and " +rebuild" or ""),
+                    feature.Refresh, feature, discover, rebuild)
+            else
+                feature:Refresh(discover, rebuild)
+            end
         end
     end
 end

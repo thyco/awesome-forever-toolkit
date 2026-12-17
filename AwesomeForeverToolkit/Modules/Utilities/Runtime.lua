@@ -1,6 +1,7 @@
 local _, root = ...
 local addon = root.modules.Utilities
 local frame = CreateFrame("Frame")
+if root.Perf then root.Perf.Instrument(frame, "Utilities") end
 local elapsedSinceUpdate, elapsedSinceDiscovery, elapsedSinceCooldown = 0, 0, 0
 local discoveryDirty, catalogDirty, cooldownDirty = false, false, false
 local discoveryEvents = {
@@ -8,6 +9,11 @@ local discoveryEvents = {
     "UPDATE_OVERRIDE_ACTIONBAR", "UPDATE_VEHICLE_ACTIONBAR", "UPDATE_MACROS",
     "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID",
 }
+
+-- Next-swing families and the class melee references read outside the spellbook.
+local loadFilter = addon.Client.NewSpellLoadFilter({
+    [78] = true, [845] = true, [2973] = true, [6807] = true, [2974] = true, [1715] = true,
+})
 
 local function update(_, elapsed)
     elapsedSinceUpdate = elapsedSinceUpdate + elapsed
@@ -17,7 +23,9 @@ local function update(_, elapsed)
         return
     end
 
-    local discover = discoveryDirty or elapsedSinceDiscovery >= 0.5
+    -- Action bar events request discovery directly. The timed pass is only a
+    -- fallback for buttons that appear without an event, so it can be slow.
+    local discover = discoveryDirty or elapsedSinceDiscovery >= 2
     local refreshCooldown = cooldownDirty or discover or elapsedSinceCooldown >= 0.25
     elapsedSinceUpdate = 0
     if discover then
@@ -64,12 +72,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
         self:RegisterEvent("SPELL_DATA_LOAD_RESULT")
         self:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN")
         self:RegisterEvent("ACTIONBAR_UPDATE_STATE")
-        self:RegisterEvent("ACTIONBAR_UPDATE_USABLE")
         self:RegisterEvent("SPELL_UPDATE_COOLDOWN")
-        self:RegisterEvent("SPELL_UPDATE_USABLE")
         self:RegisterEvent("BAG_UPDATE_COOLDOWN")
         self:RegisterEvent("PET_BAR_UPDATE_COOLDOWN")
-        self:RegisterEvent("PET_BAR_UPDATE_USABLE")
         return
     end
 
@@ -82,7 +87,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
         addon.Graphics.ApplySaved()
         if root.Window then root.Window:Refresh() end
         addon.BarClickThrough:OnCombatEnd()
-        addon:Refresh(true, true)
+        -- Buttons created in combat need their hooks now; the spell and macro
+        -- catalogue only needs a rescan if something changed meanwhile.
+        addon:Refresh(true, catalogDirty)
         discoveryDirty, catalogDirty = false, false
     elseif event == "PLAYER_ENTERING_WORLD" then
         addon.Graphics.ApplySaved()
@@ -103,13 +110,17 @@ frame:SetScript("OnEvent", function(self, event, ...)
         addon.QueuedAttackGlow:MarkDirty()
     elseif event == "UPDATE_MACROS" then
         catalogDirty, discoveryDirty = true, true
+    elseif event == "SPELL_DATA_LOAD_RESULT" then
+        -- Payload: spell ID, success. Unrelated or repeated loads change nothing.
+        if loadFilter.Accept(...) then catalogDirty = true end
     elseif event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE"
-        or event == "UPDATE_SHAPESHIFT_FORM" or event == "SPELL_DATA_LOAD_RESULT" then
+        or event == "UPDATE_SHAPESHIFT_FORM" then
+        if event ~= "UPDATE_SHAPESHIFT_FORM" then loadFilter.Reset() end
         catalogDirty = true
-    elseif event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "ACTIONBAR_UPDATE_USABLE"
-        or event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_USABLE"
-        or event == "BAG_UPDATE_COOLDOWN" or event == "PET_BAR_UPDATE_COOLDOWN"
-        or event == "PET_BAR_UPDATE_USABLE" then
+    elseif event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN"
+        or event == "BAG_UPDATE_COOLDOWN" or event == "PET_BAR_UPDATE_COOLDOWN" then
+        -- Usability events fire many times a second and are not registered:
+        -- the 0.25 s cooldown pass picks up usability changes on its own.
         cooldownDirty = true
     else
         discoveryDirty = true

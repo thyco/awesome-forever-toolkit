@@ -1,6 +1,7 @@
 local _, root = ...
 local addon = root.modules.Warrior
 local frame = CreateFrame("Frame")
+if root.Perf then root.Perf.Instrument(frame, "Warrior") end
 
 local function label(value, allowed, fallback)
     if not addon.Client.Readable(value) or type(value) ~= "string" then

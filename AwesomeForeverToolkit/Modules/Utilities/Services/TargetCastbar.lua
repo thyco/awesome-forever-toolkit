@@ -252,6 +252,7 @@ function Mover:Start()
     settings()
     if not self.events then
         self.events = CreateFrame("Frame")
+        if root.Perf then root.Perf.Instrument(self.events, "TargetCastbar") end
         for _, event in ipairs({"PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "ADDON_LOADED",
             "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED"}) do
             self.events:RegisterEvent(event)

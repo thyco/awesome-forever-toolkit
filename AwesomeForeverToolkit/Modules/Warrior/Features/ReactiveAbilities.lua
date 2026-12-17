@@ -51,8 +51,8 @@ local events = {
 local rebuildEvents = {
     SPELLS_CHANGED = true,
     PLAYER_TALENT_UPDATE = true,
-    SPELL_DATA_LOAD_RESULT = true,
 }
+local loadFilter
 
 local function emptyStatus()
     return { ready = false, signal = "unknown", cooldown = "unknown", range = "unknown", active = false }
@@ -140,13 +140,14 @@ end
 function ReactiveAbilities:Initialize()
     if not self.frame then
         self.frame = CreateFrame("Frame")
+        if root.Perf then root.Perf.Instrument(self.frame, "Warrior.Reactive") end
         for _, event in ipairs(events) do
             self.frame:RegisterEvent(event)
         end
 
         self.frame:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
 
-        self.frame:SetScript("OnEvent", function(_, event)
+        self.frame:SetScript("OnEvent", function(_, event, first, second)
             if event == "PLAYER_LEAVING_WORLD" then
                 self:Stop()
                 return
@@ -157,7 +158,12 @@ function ReactiveAbilities:Initialize()
                 return
             end
 
-            if rebuildEvents[event] then
+            if event == "SPELL_DATA_LOAD_RESULT" then
+                -- Payload: spell ID, success. Unrelated or repeated loads change nothing.
+                if not loadFilter.Accept(first, second) then return end
+                addon.ReactiveSpells.Rebuild()
+            elseif rebuildEvents[event] then
+                loadFilter.Reset()
                 addon.ReactiveSpells.Rebuild()
             end
 
@@ -170,6 +176,12 @@ function ReactiveAbilities:Initialize()
     end
 
     self.running = true
+    if not loadFilter then
+        local seeds = {}
+        for _, id in pairs(addon.ReactiveSpells.seeds or {}) do seeds[id] = true end
+        loadFilter = addon.Client.NewSpellLoadFilter(seeds)
+    end
+    loadFilter.Reset()
     addon.ReactiveSpells.Rebuild()
     for _, kind in ipairs(order) do
         addon.Glow.ConfigureOwner(definitions[kind].owner, {})

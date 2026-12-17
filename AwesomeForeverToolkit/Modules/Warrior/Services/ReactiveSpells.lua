@@ -7,6 +7,7 @@ addon.ReactiveSpells = ReactiveSpells
 
 local seeds = { overpower = 7384, revenge = 6572, execute = 5308,
     victoryRush = 402927, shieldBlock = 2565 }
+ReactiveSpells.seeds = seeds
 local gcdEvidenceSeconds = 1.6
 
 local function read(api, ...)

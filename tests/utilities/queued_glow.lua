@@ -131,7 +131,7 @@ test('gamepad queued glow follows native checked state and live paging', functio
 
     world.main:SetChecked(true)
     world.main.action = 225
-    world:tick(0.5)
+    world:tick(2)
 
     equal(visible(world), false)
 end)

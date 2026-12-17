@@ -23,6 +23,7 @@ function Aspect:Initialize()
 
     local frame = CreateFrame("Frame")
     self.frame = frame
+    if root.Perf then root.Perf.Instrument(frame, "Hunter.Aspect") end
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD",
         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_AURA", "SPELL_TEXT_UPDATE" }) do
         frame:RegisterEvent(event)

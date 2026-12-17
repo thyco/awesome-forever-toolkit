@@ -26,6 +26,7 @@ function Pet:Initialize()
 
     local frame = CreateFrame("Frame")
     self.frame = frame
+    if root.Perf then root.Perf.Instrument(frame, "Hunter.PetHealth") end
     for _, event in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_FLAGS", "UNIT_PET",
         "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD",
         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do

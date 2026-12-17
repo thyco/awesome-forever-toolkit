@@ -121,6 +121,7 @@ function addon:Start()
 
     local frame = CreateFrame('Frame')
     self.frame = frame
+    if root.Perf then root.Perf.Instrument(frame, "Quests") end
     for _, event in ipairs({'ADDON_LOADED', 'PLAYER_ENTERING_WORLD', 'QUEST_LOG_UPDATE',
         'QUEST_WATCH_LIST_CHANGED', 'QUEST_DATA_LOAD_RESULT', 'PLAYER_LEVEL_UP',
         'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_ENABLED', 'ZONE_CHANGED_NEW_AREA', 'ZONE_CHANGED', 'ZONE_CHANGED_INDOORS'}) do

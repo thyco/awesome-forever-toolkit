@@ -10,6 +10,7 @@ local discoveryEvents = {
 function addon:StartRuntime()
     local frame = CreateFrame('Frame')
     self.frame = frame
+    if root.Perf then root.Perf.Instrument(frame, "Paladin") end
     for event in pairs(discoveryEvents) do frame:RegisterEvent(event) end
     for _, event in ipairs({'SPELL_UPDATE_COOLDOWN', 'PLAYER_DEAD', 'PLAYER_EQUIPMENT_CHANGED',
         'PLAYER_TARGET_CHANGED', 'UPDATE_MOUSEOVER_UNIT'}) do frame:RegisterEvent(event) end
