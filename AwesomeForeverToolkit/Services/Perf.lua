@@ -8,10 +8,10 @@ local function now()
     return debugprofilestop()
 end
 
-local function record(label, ms, kb)
+local function record(label, ms, kb, nested)
     local entry = Perf.stats[label]
     if not entry then
-        entry = { count = 0, total = 0, max = 0, kb = 0 }
+        entry = { count = 0, total = 0, max = 0, kb = 0, nested = nested }
         Perf.stats[label] = entry
     end
 
@@ -21,7 +21,7 @@ local function record(label, ms, kb)
     -- A collection during the call makes the delta negative; ignore those.
     if kb > 0 then entry.kb = entry.kb + kb end
 
-    if ms >= Perf.threshold then
+    if ms >= Perf.threshold and not nested then
         print(string.format("AFT perf spike: %.1f ms in %s", ms, label))
     end
 end
@@ -40,6 +40,15 @@ function Perf.Wrap(label, handler)
         record(type(first) == "string" and (label .. " " .. first) or label,
             ms, collectgarbage("count") - memory)
     end
+end
+
+-- Times one step inside an already timed handler. Its cost is part of that
+-- handler's line, so the report lists it separately and leaves it out of totals.
+function Perf.Measure(label, step, ...)
+    local memory = collectgarbage("count")
+    local start = now()
+    step(...)
+    record(label, now() - start, collectgarbage("count") - memory, true)
 end
 
 -- Call right after creating a frame: every OnEvent/OnUpdate handler set on it
@@ -69,17 +78,19 @@ function Perf.Report()
     local rows, total, kb = {}, 0, 0
     for label, entry in pairs(Perf.stats) do
         rows[#rows + 1] = { label = label, entry = entry }
-        total = total + entry.total
-        kb = kb + entry.kb
+        if not entry.nested then
+            total = total + entry.total
+            kb = kb + entry.kb
+        end
     end
     table.sort(rows, function(a, b) return a.entry.total > b.entry.total end)
 
     print(string.format("AFT perf: %.0f s measured, %.1f ms total (%.2f%% of time), %.0f KB allocated",
         elapsed / 1000, total, elapsed > 0 and total / elapsed * 100 or 0, kb))
-    for index = 1, math.min(#rows, 15) do
+    for index = 1, math.min(#rows, 20) do
         local row = rows[index]
         local entry = row.entry
-        print(string.format("%d. %s: %d calls, %.1f ms total, %.3f avg, %.1f max, %.0f KB",
+        print(string.format("%d. " .. (entry.nested and "(part) " or "") .. "%s: %d calls, %.1f ms total, %.3f avg, %.1f max, %.0f KB",
             index, row.label, entry.count, entry.total, entry.total / entry.count, entry.max, entry.kb))
     end
     if #rows == 0 then print("No handler calls recorded.") end

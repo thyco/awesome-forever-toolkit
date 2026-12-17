@@ -42,6 +42,16 @@ printed = {}
 env.SlashCmdList.AWESOMEFOREVERTOOLKIT("perf report")
 assert(printed[2]:match("^1%. Demo SLOW"))
 
+-- Nested steps are listed but kept out of the totals and spike output.
+Perf.Reset()
+printed = {}
+Perf.Measure("Step", function(amount) clock = clock + amount end, 9)
+assert(Perf.stats["Step"].nested and Perf.stats["Step"].total == 9)
+assert(#printed == 0)
+env.SlashCmdList.AWESOMEFOREVERTOOLKIT("perf report")
+assert(printed[1]:match(" 0%.0 ms total"))
+assert(printed[2]:match("^1%. %(part%) Step"))
+
 -- Clearing a script must stay a clear.
 frame:SetScript("OnUpdate", nil)
 assert(frame:GetScript("OnUpdate") == nil)
