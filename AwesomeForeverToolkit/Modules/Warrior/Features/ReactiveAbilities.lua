@@ -140,6 +140,7 @@ end
 function ReactiveAbilities:Initialize()
     if not self.frame then
         self.frame = CreateFrame("Frame")
+        if root.Perf then root.Perf.Instrument(self.frame, "Warrior.Reactive") end
         for _, event in ipairs(events) do
             self.frame:RegisterEvent(event)
         end

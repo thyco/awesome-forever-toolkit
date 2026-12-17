@@ -96,6 +96,7 @@ end
 function ReactiveAbilities:Initialize()
     if not self.frame then
         self.frame = CreateFrame("Frame")
+        if root.Perf then root.Perf.Instrument(self.frame, "Hunter.Reactive") end
         for _, event in ipairs(events) do self.frame:RegisterEvent(event) end
         self.frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
         self.frame:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")

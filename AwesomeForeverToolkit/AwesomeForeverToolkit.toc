@@ -13,6 +13,7 @@ Libs/LibCustomGlow-1.0/LibCustomGlow-1.0.lua
 
 Core/Addon.lua
 Core/Config.lua
+Services/Perf.lua
 Services/Client.lua
 Services/TrackedBuffFrames.lua
 Services/BuffTracker.lua

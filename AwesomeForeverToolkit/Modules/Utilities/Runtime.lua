@@ -1,6 +1,7 @@
 local _, root = ...
 local addon = root.modules.Utilities
 local frame = CreateFrame("Frame")
+if root.Perf then root.Perf.Instrument(frame, "Utilities") end
 local elapsedSinceUpdate, elapsedSinceDiscovery, elapsedSinceCooldown = 0, 0, 0
 local discoveryDirty, catalogDirty, cooldownDirty = false, false, false
 local discoveryEvents = {

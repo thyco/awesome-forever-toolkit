@@ -432,6 +432,7 @@ function addon.Runtime.Start()
     pendingRestore = true
     local events = CreateFrame("Frame")
     addon.Runtime.frame = events
+    if root.Perf then root.Perf.Instrument(events, "Gamepad") end
     for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "UPDATE_MACROS", "UPDATE_SHAPESHIFT_FORMS", "SPELLS_CHANGED", "PLAYER_ENTERING_WORLD", "INPUT_DEVICE_INTERFACE_TRANSITION" }) do
         events:RegisterEvent(event)
     end
