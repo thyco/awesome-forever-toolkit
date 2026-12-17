@@ -10,6 +10,11 @@ local discoveryEvents = {
     "ACTIONBAR_SHOWGRID", "ACTIONBAR_HIDEGRID",
 }
 
+-- Next-swing families and the class melee references read outside the spellbook.
+local loadFilter = addon.Client.NewSpellLoadFilter({
+    [78] = true, [845] = true, [2973] = true, [6807] = true, [2974] = true, [1715] = true,
+})
+
 local function update(_, elapsed)
     elapsedSinceUpdate = elapsedSinceUpdate + elapsed
     elapsedSinceDiscovery = elapsedSinceDiscovery + elapsed
@@ -104,8 +109,12 @@ frame:SetScript("OnEvent", function(self, event, ...)
         addon.QueuedAttackGlow:MarkDirty()
     elseif event == "UPDATE_MACROS" then
         catalogDirty, discoveryDirty = true, true
+    elseif event == "SPELL_DATA_LOAD_RESULT" then
+        -- Payload: spell ID, success. Unrelated or repeated loads change nothing.
+        if loadFilter.Accept(...) then catalogDirty = true end
     elseif event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE"
-        or event == "UPDATE_SHAPESHIFT_FORM" or event == "SPELL_DATA_LOAD_RESULT" then
+        or event == "UPDATE_SHAPESHIFT_FORM" then
+        if event ~= "UPDATE_SHAPESHIFT_FORM" then loadFilter.Reset() end
         catalogDirty = true
     elseif event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "ACTIONBAR_UPDATE_USABLE"
         or event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_USABLE"

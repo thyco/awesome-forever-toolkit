@@ -55,8 +55,40 @@ function Client.HasShield()
         and equipLocation == "INVTYPE_SHIELD"
 end
 
+-- Spell IDs seen by the latest spellbook scan, including base IDs.
+Client.spellbook = {}
+
+-- SPELL_DATA_LOAD_RESULT fires for any spell the client loads, repeatedly and
+-- for failures too. A rescan is only worthwhile the first time a spell this
+-- consumer reads has loaded successfully since the spellbook last changed.
+function Client.NewSpellLoadFilter(extra)
+    local seen = {}
+    local filter = {}
+
+    function filter.Reset()
+        seen = {}
+    end
+
+    function filter.Accept(id, success)
+        if not Client.Number(id) then
+            return true
+        end
+
+        if Client.Boolean(success) == false or seen[id]
+            or not (Client.spellbook[id] or (extra and extra[id])) then
+            return false
+        end
+
+        seen[id] = true
+        return true
+    end
+
+    return filter
+end
+
 function Client.PlayerSpells()
     local spells = {}
+    Client.spellbook = {}
     if not Client.Readable(C_SpellBook) or not Client.Readable(Enum)
         or type(C_SpellBook) ~= "table" or type(Enum) ~= "table" then
         return spells
@@ -104,6 +136,8 @@ function Client.PlayerSpells()
                         and Client.Boolean(item.isOffSpec) == false
                         and Client.Number(item.spellID) then
                         spells[#spells + 1] = { id = item.spellID, baseID = item.actionID, slot = index, bank = bank }
+                        Client.spellbook[item.spellID] = true
+                        if Client.Number(item.actionID) then Client.spellbook[item.actionID] = true end
                     end
                 end
             end

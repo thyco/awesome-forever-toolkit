@@ -12,7 +12,8 @@ local events = {
     "INPUT_DEVICE_INTERFACE_TRANSITION", "GAMEPAD_STANCE_BAR_OVERRIDE_CHANGED",
     "UPDATE_BONUS_ACTIONBAR", "ADDON_LOADED",
 }
-local rebuildEvents = { SPELLS_CHANGED = true, PLAYER_TALENT_UPDATE = true, SPELL_DATA_LOAD_RESULT = true }
+local rebuildEvents = { SPELLS_CHANGED = true, PLAYER_TALENT_UPDATE = true }
+local loadFilter = addon.Client.NewSpellLoadFilter({ [1495] = true, [19306] = true })
 
 local function emptyStatus()
     return { ready = false, active = false, signal = "unknown", cooldown = "unknown" }
@@ -100,7 +101,7 @@ function ReactiveAbilities:Initialize()
         for _, event in ipairs(events) do self.frame:RegisterEvent(event) end
         self.frame:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
         self.frame:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
-        self.frame:SetScript("OnEvent", function(_, event, unit, _, spellID)
+        self.frame:SetScript("OnEvent", function(_, event, unit, second, spellID)
             if event == "PLAYER_LEAVING_WORLD" then
                 self:Stop()
                 return
@@ -109,7 +110,14 @@ function ReactiveAbilities:Initialize()
                 return
             end
 
-            if rebuildEvents[event] then addon.ReactiveSpells.Rebuild() end
+            if event == "SPELL_DATA_LOAD_RESULT" then
+                -- Payload: spell ID, success. Unrelated or repeated loads change nothing.
+                if not loadFilter.Accept(unit, second) then return end
+                addon.ReactiveSpells.Rebuild()
+            elseif rebuildEvents[event] then
+                loadFilter.Reset()
+                addon.ReactiveSpells.Rebuild()
+            end
             if event == "PLAYER_REGEN_ENABLED" then addon.ReactiveSpells.ResetEvidence() end
             if event == "SPELL_UPDATE_COOLDOWN" then addon.ReactiveSpells.ObserveCooldownEvent() end
             if event == "UNIT_SPELLCAST_SUCCEEDED" then addon.ReactiveSpells.ReactiveCast(unit, spellID) end
@@ -119,6 +127,7 @@ function ReactiveAbilities:Initialize()
     end
 
     self.running = true
+    loadFilter.Reset()
     addon.ReactiveSpells.Rebuild()
     self:Refresh()
 end
