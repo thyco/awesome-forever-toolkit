@@ -3,6 +3,9 @@ local addon = root.modules.Quests
 local Client = root.Client
 local unpack = unpack or table.unpack
 local LEFT_GUTTER = 32
+-- The scroll frame clips its children. Quest item buttons hang a few pixels
+-- over the row's right edge, as the tracking buttons do on the left.
+local RIGHT_GUTTER = 8
 local Viewport = {rows = setmetatable({}, {__mode = 'k'}), offset = 0, maximum = 0}
 addon.QuestViewport = Viewport
 
@@ -66,8 +69,10 @@ function Viewport:AnchorFrame(omitBottom)
             local point = {unpack(original)}
             if point[1]:find('LEFT', 1, true) then
                 point[4] = (point[4] or 0) - LEFT_GUTTER
-            elseif not point[1]:find('RIGHT', 1, true) then
-                point[4] = (point[4] or 0) - LEFT_GUTTER / 2
+            elseif point[1]:find('RIGHT', 1, true) then
+                point[4] = (point[4] or 0) + RIGHT_GUTTER
+            else
+                point[4] = (point[4] or 0) + (RIGHT_GUTTER - LEFT_GUTTER) / 2
             end
             self.frame:SetPoint(unpack(point))
         end
@@ -89,7 +94,7 @@ function Viewport:Attach(tracker)
     local frame = self.frame or CreateFrame('ScrollFrame', nil, tracker)
     self.frame = frame
     frame:SetParent(tracker)
-    frame:SetSize(self.original.width + LEFT_GUTTER, self.original.height)
+    frame:SetSize(self.original.width + LEFT_GUTTER + RIGHT_GUTTER, self.original.height)
     self:AnchorFrame(false)
     frame:EnableMouseWheel(true)
     frame:SetScript('OnMouseWheel', function(_, delta) self:Scroll(self.offset - delta * 30) end)
@@ -113,7 +118,7 @@ function Viewport:Attach(tracker)
 
     local canvas = self.canvas or CreateFrame('Frame', nil, frame)
     self.canvas = canvas
-    canvas:SetSize(self.original.width + LEFT_GUTTER, self.original.height)
+    canvas:SetSize(self.original.width + LEFT_GUTTER + RIGHT_GUTTER, self.original.height)
     canvas:ClearAllPoints()
     canvas:SetPoint('TOPLEFT', frame, 'TOPLEFT', 0, 0)
     contents:SetParent(canvas)
@@ -177,7 +182,7 @@ function Viewport:Resize(height)
     local width = self.frame:GetWidth()
     local contentHeight = math.max(visibleHeight, height)
     self.canvas:SetSize(width, contentHeight)
-    self.contents:SetWidth(math.max(1, width - LEFT_GUTTER))
+    self.contents:SetWidth(math.max(1, width - LEFT_GUTTER - RIGHT_GUTTER))
     self.contents:SetHeight(contentHeight)
     self.maximum = math.max(0, height - visibleHeight)
     self.slider:SetMinMaxValues(0, self.maximum)

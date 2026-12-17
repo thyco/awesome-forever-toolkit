@@ -249,6 +249,11 @@ assert(left <= -24 and inset == -left, 'clip area must include the native tracki
 assert(contents:GetWidth() == 260, 'left gutter must not change quest wrapping width')
 assert(20 - 7 - 32 + inset >= 0, '32px POI button must fit inside scroll clipping')
 
+-- The quest item button hangs over the quest row's right edge.
+local right = viewport.frame.anchors.RIGHT[4]
+assert(right >= 6, 'clip area must include the native quest item button border')
+assert(viewport.canvas:GetWidth() == 260 - left + right, 'scroll canvas spans both gutters')
+
 quests.Groups:Restore()
 -- Native layout can diverge from watch-list order; grouping must win in the visible rows too.
 for index, block in ipairs({blocks[4], blocks[1], blocks[3], blocks[2]}) do
