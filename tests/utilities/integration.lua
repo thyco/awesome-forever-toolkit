@@ -120,7 +120,7 @@ test('gamepad buttons created after login are discovered by the fallback', funct
     local pad = world:gamepadBar('bottomBar', { 201 })[1]
     world.actions[201] = { 'spell', 10 }
 
-    world:tick(0.5)
+    world:tick(2)
 
     tinted(pad)
 end)
@@ -347,7 +347,7 @@ test('late-created button waits for combat to end before preparing hooks', funct
     world.combat = true
     local late = world:button('MultiBar7Button8', 88)
     world.actions[88] = { 'spell', 10 }
-    world:tick(0.5)
+    world:tick(2)
     native(late)
     world.combat = false
 
@@ -368,6 +368,39 @@ test('combat end rediscovers buttons without rescanning spells and macros', func
     world:fire('SPELLS_CHANGED')
     world:fire('PLAYER_REGEN_ENABLED')
     equal(rebuilds, 1, 'a change seen during combat is still applied')
+end)
+
+test('usability event spam does not speed up the cooldown scan', function()
+    local world, addon = setup()
+    local scans = 0
+    local refresh = addon.CooldownGrey.Refresh
+    addon.CooldownGrey.Refresh = function(...) scans = scans + 1; return refresh(...) end
+
+    for _ = 1, 10 do
+        world:fire('SPELL_UPDATE_USABLE')
+        world:fire('ACTIONBAR_UPDATE_USABLE')
+        world:fire('PET_BAR_UPDATE_USABLE')
+        world:tick(0.1)
+    end
+
+    assert(scans <= 4, 'expected at most 4 cooldown scans per second, got ' .. scans)
+end)
+
+test('idle polling rediscovers buttons only on the slow fallback', function()
+    local world, addon = setup()
+    local discoveries = 0
+    local all = addon.Buttons.CooldownAll
+    addon.Buttons.CooldownAll = function(...) discoveries = discoveries + 1; return all(...) end
+
+    for _ = 1, 19 do world:tick(0.1) end
+    equal(discoveries, 0, 'no rediscovery before the fallback interval')
+
+    world:tick(0.2)
+    equal(discoveries, 1, 'fallback rediscovery still runs')
+
+    world:fire('ACTIONBAR_SLOT_CHANGED', 1)
+    world:tick(0.1)
+    equal(discoveries, 2, 'action bar events still rediscover on the next poll')
 end)
 
 test('prepared buttons continue updating in combat', function()

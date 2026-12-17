@@ -23,7 +23,9 @@ local function update(_, elapsed)
         return
     end
 
-    local discover = discoveryDirty or elapsedSinceDiscovery >= 0.5
+    -- Action bar events request discovery directly. The timed pass is only a
+    -- fallback for buttons that appear without an event, so it can be slow.
+    local discover = discoveryDirty or elapsedSinceDiscovery >= 2
     local refreshCooldown = cooldownDirty or discover or elapsedSinceCooldown >= 0.25
     elapsedSinceUpdate = 0
     if discover then
@@ -70,12 +72,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
         self:RegisterEvent("SPELL_DATA_LOAD_RESULT")
         self:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN")
         self:RegisterEvent("ACTIONBAR_UPDATE_STATE")
-        self:RegisterEvent("ACTIONBAR_UPDATE_USABLE")
         self:RegisterEvent("SPELL_UPDATE_COOLDOWN")
-        self:RegisterEvent("SPELL_UPDATE_USABLE")
         self:RegisterEvent("BAG_UPDATE_COOLDOWN")
         self:RegisterEvent("PET_BAR_UPDATE_COOLDOWN")
-        self:RegisterEvent("PET_BAR_UPDATE_USABLE")
         return
     end
 
@@ -118,10 +117,10 @@ frame:SetScript("OnEvent", function(self, event, ...)
         or event == "UPDATE_SHAPESHIFT_FORM" then
         if event ~= "UPDATE_SHAPESHIFT_FORM" then loadFilter.Reset() end
         catalogDirty = true
-    elseif event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "ACTIONBAR_UPDATE_USABLE"
-        or event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_USABLE"
-        or event == "BAG_UPDATE_COOLDOWN" or event == "PET_BAR_UPDATE_COOLDOWN"
-        or event == "PET_BAR_UPDATE_USABLE" then
+    elseif event == "ACTIONBAR_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_COOLDOWN"
+        or event == "BAG_UPDATE_COOLDOWN" or event == "PET_BAR_UPDATE_COOLDOWN" then
+        -- Usability events fire many times a second and are not registered:
+        -- the 0.25 s cooldown pass picks up usability changes on its own.
         cooldownDirty = true
     else
         discoveryDirty = true

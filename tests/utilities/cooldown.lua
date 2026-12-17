@@ -243,8 +243,7 @@ test('opaque cooldown is checked before comparing it with a readable update', fu
     end
 
     world.usable[1] = { false, false }
-    world:fire('ACTIONBAR_UPDATE_USABLE')
-    world:tick(0.1)
+    world:tick(0.3)
 
     equal(checkedStoredValue, true, 'stored opaque amount must be guarded')
     grey(world.main)
@@ -302,7 +301,7 @@ test('multiple cooldown events share one button scan', function()
     world.cooldowns[1] = { startTime = 10, duration = 8, isEnabled = true, isOnGCD = false }
     world:fire('SPELL_UPDATE_COOLDOWN')
     world:fire('ACTIONBAR_UPDATE_COOLDOWN')
-    world:fire('ACTIONBAR_UPDATE_USABLE')
+    world:fire('BAG_UPDATE_COOLDOWN')
     equal(reads, baseline)
 
     world:tick(0.1)

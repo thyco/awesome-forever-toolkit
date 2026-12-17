@@ -224,7 +224,7 @@ test('external mouse reset is corrected on rediscovery', function()
     local world = setup()
     world.main:EnableMouse(true)
 
-    world:tick(0.5)
+    world:tick(2)
 
     equal(world.main.mouseEnabled, false)
 end)
@@ -262,7 +262,7 @@ test('newly discovered button inherits its bar setting', function()
     world.late = world:button('ActionButton2', 2)
     world.actions[2] = { 'spell', 20 }
 
-    world:tick(0.5)
+    world:tick(2)
 
     equal(world.late.mouseEnabled, false)
 end)
