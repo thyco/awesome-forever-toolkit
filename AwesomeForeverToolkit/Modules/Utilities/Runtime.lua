@@ -88,7 +88,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
         addon.Graphics.ApplySaved()
         if root.Window then root.Window:Refresh() end
         addon.BarClickThrough:OnCombatEnd()
-        addon:Refresh(true, true)
+        -- Buttons created in combat need their hooks now; the spell and macro
+        -- catalogue only needs a rescan if something changed meanwhile.
+        addon:Refresh(true, catalogDirty)
         discoveryDirty, catalogDirty = false, false
     elseif event == "PLAYER_ENTERING_WORLD" then
         addon.Graphics.ApplySaved()

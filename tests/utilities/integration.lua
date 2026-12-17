@@ -356,6 +356,20 @@ test('late-created button waits for combat to end before preparing hooks', funct
     tinted(late)
 end)
 
+test('combat end rediscovers buttons without rescanning spells and macros', function()
+    local world, addon = setup()
+    local rebuilds = 0
+    local rebuild = addon.Range.Rebuild
+    addon.Range.Rebuild = function(...) rebuilds = rebuilds + 1; return rebuild(...) end
+
+    world:fire('PLAYER_REGEN_ENABLED')
+    equal(rebuilds, 0, 'an unchanged spellbook is not rescanned')
+
+    world:fire('SPELLS_CHANGED')
+    world:fire('PLAYER_REGEN_ENABLED')
+    equal(rebuilds, 1, 'a change seen during combat is still applied')
+end)
+
 test('prepared buttons continue updating in combat', function()
     local world = setup()
     world.combat = true
