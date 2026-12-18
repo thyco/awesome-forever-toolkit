@@ -12,7 +12,10 @@ local events = {'PLAYER_ENTERING_WORLD', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_
     'INPUT_DEVICE_INTERFACE_TRANSITION', 'ACTIONBAR_SHOWGRID', 'ACTIONBAR_HIDEGRID',
     'ACTIONBAR_PAGE_CHANGED', 'UPDATE_BONUS_ACTIONBAR', 'UPDATE_OVERRIDE_ACTIONBAR',
     'UPDATE_VEHICLE_ACTIONBAR', 'EDIT_MODE_LAYOUTS_UPDATED', 'UI_SCALE_CHANGED', 'DISPLAY_SIZE_CHANGED',
-    'ZONE_CHANGED_NEW_AREA', 'CINEMATIC_STOP', 'PET_BATTLE_CLOSE', 'UNIT_EXITED_VEHICLE'}
+    'ZONE_CHANGED_NEW_AREA', 'CINEMATIC_STOP', 'PET_BATTLE_CLOSE', 'UNIT_EXITED_VEHICLE',
+    'QUEST_WATCH_LIST_CHANGED', 'QUEST_ACCEPTED', 'QUEST_TURNED_IN', 'QUEST_REMOVED', 'QUEST_AUTOCOMPLETE',
+    'SUPER_TRACKING_CHANGED', 'PLAYER_MOUNT_DISPLAY_CHANGED', 'PLAYER_LEVEL_UP', 'UPDATE_SHAPESHIFT_FORM',
+    'SCENARIO_UPDATE', 'TRACKED_ACHIEVEMENT_LIST_CHANGED', 'UPDATE_UI_WIDGET'}
 
 -- Screen-space rectangle of a shown frame, or nil when any part is unreadable.
 local function rect(name)
@@ -45,8 +48,15 @@ end
 
 function Overlap:Note(event)
     local log = self.log
-    log[#log + 1] = {event = event, time = GetTime(), combat = InCombatLockdown() and true or false}
-    if #log > 12 then table.remove(log, 1) end
+    local last = log[#log]
+    if last and last.event == event then
+        -- Bursts of one event must not push the rest of the history out.
+        last.count, last.time = last.count + 1, GetTime()
+        return
+    end
+
+    log[#log + 1] = {event = event, count = 1, time = GetTime(), combat = InCombatLockdown() and true or false}
+    if #log > 20 then table.remove(log, 1) end
 end
 
 function Overlap:Check()
@@ -54,44 +64,69 @@ function Overlap:Check()
     if bar and not self.active then
         self.detected = GetTime()
         self.before = {}
-        for index, entry in ipairs(self.log) do self.before[index] = entry end
+        for index, entry in ipairs(self.log) do
+            self.before[index] = {event = entry.event, count = entry.count, time = entry.time, combat = entry.combat}
+        end
         print('Awesome Forever Toolkit: the quest tracker now overlaps ' .. bar
             .. '. Before reloading, run /aft quests status and share the output.')
     end
     self.active = bar
 end
 
-local function anchors(name)
-    local frame = _G[name]
+local function nameOf(frame)
+    local name = type(frame) == 'table' and Client.Read(frame.GetName, frame)
+    return Client.String(name) and name or 'unnamed'
+end
+
+-- Describes a frame's anchors and returns the first frame it is anchored to.
+local function anchors(name, frame)
     if type(frame) ~= 'table' or type(frame.GetNumPoints) ~= 'function' then return name .. ': unavailable' end
 
-    local parts = {}
+    local parts, target = {}, nil
     for index = 1, Client.Number(Client.Read(frame.GetNumPoints, frame)) or 0 do
         local ok, point, relative, relativePoint, x, y = pcall(frame.GetPoint, frame, index)
         if ok and Client.String(point) then
-            local target = type(relative) == 'table' and Client.Read(relative.GetName, relative)
+            if type(relative) == 'table' and not target then target = relative end
             parts[#parts + 1] = string.format('%s -> %s %s (%.0f, %.0f)', point,
-                Client.String(target) and target or 'unnamed', Client.String(relativePoint) and relativePoint or '?',
+                type(relative) == 'table' and nameOf(relative) or 'screen',
+                Client.String(relativePoint) and relativePoint or '?',
                 Client.Number(x) or 0, Client.Number(y) or 0)
         end
     end
-    return name .. ': ' .. (#parts > 0 and table.concat(parts, '; ') or 'no anchors')
+    return name .. ': ' .. (#parts > 0 and table.concat(parts, '; ') or 'no anchors'), target
+end
+
+local function edges(frame)
+    if type(frame) ~= 'table' then return '' end
+    local scale = Client.Number(Client.Read(frame.GetEffectiveScale, frame)) or 1
+    local left = Client.Number(Client.Read(frame.GetLeft, frame))
+    local right = Client.Number(Client.Read(frame.GetRight, frame))
+    if not left or not right then return ' | no position' end
+    return string.format(' | x %.0f to %.0f', left * scale, right * scale)
+        .. (Client.Read(frame.IsShown, frame) == true and '' or ' (hidden)')
 end
 
 function Overlap:Diagnostics()
     print('Tracker placement: ' .. (self.active and ('overlapping ' .. self.active) or 'clear of the side bars')
         .. ' | quest enhancements ' .. (addon.Config.Get('enabled') and 'on' or 'off')
         .. ' | in combat ' .. tostring(InCombatLockdown() and true or false))
-    for _, name in ipairs({'ObjectiveTrackerFrame', 'UIParentRightManagedFrameContainer', 'MultiBarLeft', 'MultiBarRight'}) do
-        local area = rect(name)
-        print(anchors(name) .. (area and string.format(' | x %.0f to %.0f', area.left, area.right) or ' | hidden'))
+    -- Follow the tracker's anchor upwards: one of these frames decides where it sits.
+    local frame, name = _G.ObjectiveTrackerFrame, 'ObjectiveTrackerFrame'
+    for _ = 1, 4 do
+        local line, target = anchors(name, frame)
+        print(line .. edges(frame))
+        if not target or target == _G.UIParent then break end
+        frame, name = target, nameOf(target)
+    end
+    for _, bar in ipairs(bars) do
+        print((anchors(bar, _G[bar])) .. edges(_G[bar]))
     end
 
     if not self.detected then return end
     print(string.format('Overlap first seen %.0f s ago. Events before it:', GetTime() - self.detected))
     for _, entry in ipairs(self.before) do
-        print(string.format('  %.1f s earlier: %s%s', self.detected - entry.time, entry.event,
-            entry.combat and ' (in combat)' or ''))
+        print(string.format('  %.1f s earlier: %s%s%s', self.detected - entry.time, entry.event,
+            entry.count > 1 and (' x' .. entry.count) or '', entry.combat and ' (in combat)' or ''))
     end
     if #self.before == 0 then print('  none recorded') end
 end

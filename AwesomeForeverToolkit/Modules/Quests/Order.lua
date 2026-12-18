@@ -4,6 +4,11 @@ local Client = root.Client
 local Order = {}
 addon.Order = Order
 
+-- Reorders remove and re-add native quest watches; leave a trace for diagnostics.
+local function note(text)
+    if addon.TrackerOverlap then addon.TrackerOverlap:Note(text) end
+end
+
 local function readWatches()
     local api = C_QuestLog
     local count = Client.Number(Client.Read(api and api.GetNumQuestWatches))
@@ -121,6 +126,7 @@ function Order:Move(id)
     local before = readWatches()
     if not before or not contains(before, id) then return false end
 
+    note('toolkit quest reorder')
     AwesomeForeverToolkitCharacterDB.questWatchRecovery = {id = id}
     pcall(C_QuestLog.RemoveQuestWatch, id)
     local removed = readWatches()
@@ -146,6 +152,7 @@ end
 function Order:Refresh()
     if InCombatLockdown() then return end
     if not self:Recover() then
+        if not self.failure then note('toolkit quest watch restore failed') end
         self.failure = 'A removed quest watch could not be restored; recovery will retry after a quest update or reload.'
         return
     end
