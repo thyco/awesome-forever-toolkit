@@ -55,6 +55,18 @@ assert(text:find('QUEST_TURNED_IN', 1, true) and text:find('toolkit quest reorde
 assert(text:find('RightManagedFrameContainer: TOPRIGHT -> screen TOPRIGHT (-110, -200)', 1, true),
     'status follows the tracker anchor to the frame that positions it')
 
+-- Every re-anchoring of the tracker's container is captured with its call stack.
+w.env.debugstack = function() return 'Blizzard_Layout.lua:10: in function Layout\nBlizzard_Tracker.lua:20: in function Update' end
+container.GetPoint = function() return 'TOPRIGHT', nil, 'TOPRIGHT', -5, -260 end
+container:SetPoint('TOPRIGHT', nil, 'TOPRIGHT', -5, -260)
+container:SetPoint('TOPRIGHT', nil, 'TOPRIGHT', -5, -260)
+w.messages = {}
+overlap:Diagnostics()
+text = table.concat(w.messages, '\n')
+assert(text:find('Container anchored TOPRIGHT -> screen TOPRIGHT (-5, -260) x2', 1, true), text)
+assert(text:find('Blizzard_Tracker.lua:20', 1, true), 'the call stack shows which code moved it')
+assert(text:find('MultiBarLeft shown', 1, true), 'bar state at that moment is recorded')
+
 -- A hidden bar or a tracker placed elsewhere is not an overlap.
 w.env.MultiBarLeft.hidden, w.env.MultiBarRight.hidden = true, true
 w:tick(1.1)

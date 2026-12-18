@@ -113,6 +113,15 @@ function Order:Recover()
     local watches = readWatches()
     if not watches then return false end
     if not contains(watches, recovery.id) then
+        -- A quest that was turned in or abandoned meanwhile can never be
+        -- re-added; keeping its record would pause sorting for good.
+        local metadata = self:Metadata()
+        if metadata and not metadata[recovery.id] then
+            note('toolkit dropped stale quest watch recovery')
+            AwesomeForeverToolkitCharacterDB.questWatchRecovery = nil
+            return true
+        end
+
         -- Keep the recovery record if the client rejects the re-add, even across reloads.
         local ok = pcall(C_QuestLog.AddQuestWatch, recovery.id)
         if not ok or not contains(readWatches(), recovery.id) then return false end

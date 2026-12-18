@@ -163,4 +163,17 @@ do
     assert(table.concat(w.watches, ',') == '103,101,102,104', 'grouped native order uses Blizzard order within zones')
 end
 
+do
+    -- A recovery record for a quest that has left the log can never succeed.
+    local w = setup(false)
+    w:tick(1)
+    w.env.AwesomeForeverToolkitCharacterDB.questWatchRecovery = {id = 999}
+    w.reject = true
+    w.quests.Order:Reset()
+    w:fire('QUEST_LOG_UPDATE')
+    w:tick(1)
+    assert(not w.env.AwesomeForeverToolkitCharacterDB.questWatchRecovery, 'stale recovery record is dropped')
+    assert(not w.quests.Order.failure, 'sorting is not paused for a quest that no longer exists')
+end
+
 print('quest ordering: PASS')

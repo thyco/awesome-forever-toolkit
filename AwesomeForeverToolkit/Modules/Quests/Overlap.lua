@@ -59,20 +59,6 @@ function Overlap:Note(event)
     if #log > 20 then table.remove(log, 1) end
 end
 
-function Overlap:Check()
-    local bar = self:Find()
-    if bar and not self.active then
-        self.detected = GetTime()
-        self.before = {}
-        for index, entry in ipairs(self.log) do
-            self.before[index] = {event = entry.event, count = entry.count, time = entry.time, combat = entry.combat}
-        end
-        print('Awesome Forever Toolkit: the quest tracker now overlaps ' .. bar
-            .. '. Before reloading, run /aft quests status and share the output.')
-    end
-    self.active = bar
-end
-
 local function nameOf(frame)
     local name = type(frame) == 'table' and Client.Read(frame.GetName, frame)
     return Client.String(name) and name or 'unnamed'
@@ -106,6 +92,69 @@ local function edges(frame)
         .. (Client.Read(frame.IsShown, frame) == true and '' or ' (hidden)')
 end
 
+local function barState()
+    local parts = {}
+    for _, name in ipairs(bars) do
+        local bar = _G[name]
+        if type(bar) == 'table' then
+            local default = Client.Boolean(Client.Read(bar.IsInDefaultPosition, bar))
+            parts[#parts + 1] = name .. (Client.Read(bar.IsShown, bar) == true and ' shown' or ' hidden')
+                .. (default == true and ', default position' or default == false and ', moved' or '')
+        end
+    end
+    return table.concat(parts, '; ')
+end
+
+-- The tracker follows the frame it is anchored to. Record who re-anchors that
+-- frame and what the side bars looked like at that moment.
+function Overlap:Watch()
+    if self.container then return end
+    local tracker = _G.ObjectiveTrackerFrame
+    if type(tracker) ~= 'table' or type(tracker.GetPoint) ~= 'function' or type(hooksecurefunc) ~= 'function' then
+        return
+    end
+
+    local ok, _, container = pcall(tracker.GetPoint, tracker, 1)
+    if not ok or type(container) ~= 'table' or container == _G.UIParent
+        or type(container.SetPoint) ~= 'function' then
+        return
+    end
+
+    self.container, self.moves, self.moveOrder = container, {}, {}
+    hooksecurefunc(container, 'SetPoint', function() self:Moved() end)
+end
+
+function Overlap:Moved()
+    local line = anchors('Container', self.container):gsub('^Container: ', '')
+    local move = self.moves[line]
+    if not move then
+        if #self.moveOrder >= 6 then return end
+        move = {count = 0}
+        self.moves[line] = move
+        self.moveOrder[#self.moveOrder + 1] = line
+    end
+
+    move.count = move.count + 1
+    move.time = GetTime()
+    move.bars = barState()
+    move.stack = type(debugstack) == 'function' and debugstack(3, 12, 0) or nil
+end
+
+function Overlap:Check()
+    self:Watch()
+    local bar = self:Find()
+    if bar and not self.active then
+        self.detected = GetTime()
+        self.before = {}
+        for index, entry in ipairs(self.log) do
+            self.before[index] = {event = entry.event, count = entry.count, time = entry.time, combat = entry.combat}
+        end
+        print('Awesome Forever Toolkit: the quest tracker now overlaps ' .. bar
+            .. '. Before reloading, run /aft quests status and share the output.')
+    end
+    self.active = bar
+end
+
 function Overlap:Diagnostics()
     print('Tracker placement: ' .. (self.active and ('overlapping ' .. self.active) or 'clear of the side bars')
         .. ' | quest enhancements ' .. (addon.Config.Get('enabled') and 'on' or 'off')
@@ -120,6 +169,19 @@ function Overlap:Diagnostics()
     end
     for _, bar in ipairs(bars) do
         print((anchors(bar, _G[bar])) .. edges(_G[bar]))
+    end
+
+    for _, line in ipairs(self.moveOrder or {}) do
+        local move = self.moves[line]
+        print(string.format('Container anchored %s x%d, last %.0f s ago | %s', line, move.count,
+            GetTime() - move.time, move.bars))
+        local shown = 0
+        for entry in (Client.String(move.stack) and move.stack or ''):gmatch('[^\r\n]+') do
+            if shown < 10 then
+                print('    ' .. entry:gsub('^%s+', ''):gsub('Interface/AddOns/', ''):gsub('|', '||'))
+                shown = shown + 1
+            end
+        end
     end
 
     if not self.detected then return end
