@@ -10,6 +10,7 @@ local function rect(left, right, bottom, top)
     frame.GetBottom = function(self) return self.rect.bottom end
     frame.GetTop = function(self) return self.rect.top end
     frame.IsShown = function(self) return not self.hidden end
+    frame.IsVisible = function(self) return not self.hidden and not (self.parent and self.parent.hidden) end
     return frame
 end
 
@@ -64,6 +65,11 @@ assert(text:find('RightManagedFrameContainer: TOPRIGHT -> screen TOPRIGHT (-110,
 -- Every re-anchoring of the tracker's container is captured with its call stack.
 w.env.debugstack = function() return 'Blizzard_Layout.lua:10: in function Layout\nBlizzard_Tracker.lua:20: in function Update' end
 container.GetPoint = function() return 'TOPRIGHT', nil, 'TOPRIGHT', -5, -260 end
+local holder = rect(0, 1920, 0, 1080)
+holder.GetName = function() return 'BarHolder' end
+w.env.MultiBarLeft.parent, w.env.MultiBarLeft.GetParent = holder, function(self) return self.parent end
+holder.hidden = true
+w:tick(0.1)
 container:SetPoint('TOPRIGHT', nil, 'TOPRIGHT', -5, -260)
 container:SetPoint('TOPRIGHT', nil, 'TOPRIGHT', -5, -260)
 w.messages = {}
@@ -71,7 +77,9 @@ overlap:Diagnostics()
 text = table.concat(w.messages, '\n')
 assert(text:find('Container anchored TOPRIGHT -> screen TOPRIGHT (-5, -260) x2', 1, true), text)
 assert(text:find('Blizzard_Tracker.lua:20', 1, true), 'the call stack shows which code moved it')
-assert(text:find('MultiBarLeft shown', 1, true), 'bar state at that moment is recorded')
+assert(text:find('MultiBarLeft shown, NOT visible (hidden parent: BarHolder)', 1, true), text)
+assert(overlap.log[#overlap.log].event == 'side bars became NOT visible', 'visibility blips are logged')
+holder.hidden = false
 assert(text:find('game bar width 100', 1, true), 'the value the game itself computes is recorded')
 
 -- A hidden bar or a tracker placed elsewhere is not an overlap.

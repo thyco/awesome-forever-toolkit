@@ -95,6 +95,17 @@ local function edges(frame)
         .. (Client.Read(frame.IsShown, frame) == true and '' or ' (hidden)')
 end
 
+-- The game only counts a side bar when IsVisible() is true, which also needs
+-- every ancestor shown. Name the ancestor that is hidden, if any.
+local function hiddenAncestor(frame)
+    local parent = Client.Read(frame.GetParent, frame)
+    for _ = 1, 8 do
+        if type(parent) ~= 'table' then return nil end
+        if Client.Read(parent.IsShown, parent) ~= true then return nameOf(parent) end
+        parent = Client.Read(parent.GetParent, parent)
+    end
+end
+
 local function barState()
     local parts = {}
     for _, name in ipairs(bars) do
@@ -104,7 +115,10 @@ local function barState()
             -- The game derives the container offset from these two numbers.
             local ok, _, _, _, x = pcall(bar.GetPoint, bar, 1)
             local width = Client.Number(Client.Read(bar.GetWidth, bar))
+            local visible = Client.Read(bar.IsVisible, bar) == true
+            local blocker = not visible and hiddenAncestor(bar)
             parts[#parts + 1] = name .. (Client.Read(bar.IsShown, bar) == true and ' shown' or ' hidden')
+                .. (visible and ', visible' or ', NOT visible' .. (blocker and (' (hidden parent: ' .. blocker .. ')') or ''))
                 .. (default == true and ', default position' or default == false and ', moved' or '')
                 .. string.format(', width %s, x %s', width and string.format('%.0f', width) or '?',
                     ok and Client.Number(x) and string.format('%.0f', x) or '?')
@@ -216,6 +230,14 @@ function Overlap:Start()
     for _, event in ipairs(events) do pcall(frame.RegisterEvent, frame, event) end
     frame:SetScript('OnEvent', function(_, event) self:Note(event) end)
     frame:SetScript('OnUpdate', function(_, elapsed)
+        -- One cheap read per frame: short visibility blips are invisible to the 1 s check.
+        local bar = _G.MultiBarLeft
+        local visible = type(bar) == 'table' and Client.Read(bar.IsVisible, bar) == true
+        if self.barsVisible ~= nil and visible ~= self.barsVisible then
+            self:Note(visible and 'side bars became visible' or 'side bars became NOT visible')
+        end
+        self.barsVisible = visible
+
         self.elapsed = self.elapsed + elapsed
         if self.elapsed >= 1 then
             self.elapsed = 0
