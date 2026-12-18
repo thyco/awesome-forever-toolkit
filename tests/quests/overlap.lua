@@ -24,6 +24,7 @@ tracker.GetPoint = function() return 'TOPRIGHT', container, 'TOPRIGHT', 0, -26 e
 w.env.ObjectiveTrackerFrame = tracker
 w.env.MultiBarLeft = rect(1800, 1850, 200, 800)
 w.env.MultiBarRight = rect(1860, 1910, 200, 800)
+w.env.EditModeUtil = {GetRightActionBarWidth = function() return 100 end}
 w.root = w:loadManifest()
 w:fire('PLAYER_LOGIN')
 local overlap = w.root.modules.Quests.TrackerOverlap
@@ -36,6 +37,10 @@ assert(not overlap.active and #w.messages == 0, 'normal layout is silent')
 w:fire('PLAYER_REGEN_DISABLED')
 w:fire('PLAYER_REGEN_ENABLED')
 for _ = 1, 30 do w:fire('UPDATE_VEHICLE_ACTIONBAR') end
+for _ = 1, 15 do
+    overlap:Note('toolkit quest reorder')
+    w:fire('QUEST_WATCH_LIST_CHANGED')
+end
 w:fire('QUEST_TURNED_IN')
 overlap:Note('toolkit quest reorder')
 tracker.rect.left, tracker.rect.right = 1620, 1910
@@ -51,6 +56,7 @@ local text = table.concat(w.messages, '\n')
 assert(text:find('overlapping MultiBarLeft', 1, true))
 assert(text:find('PLAYER_REGEN_ENABLED', 1, true), 'repeated events must not push older ones out of the log')
 assert(text:find('UPDATE_VEHICLE_ACTIONBAR x30', 1, true), 'repeats are counted on one line')
+assert(text:find('QUEST_WATCH_LIST_CHANGED x15', 1, true), 'alternating events are counted, not repeated')
 assert(text:find('QUEST_TURNED_IN', 1, true) and text:find('toolkit quest reorder', 1, true))
 assert(text:find('RightManagedFrameContainer: TOPRIGHT -> screen TOPRIGHT (-110, -200)', 1, true),
     'status follows the tracker anchor to the frame that positions it')
@@ -66,6 +72,7 @@ text = table.concat(w.messages, '\n')
 assert(text:find('Container anchored TOPRIGHT -> screen TOPRIGHT (-5, -260) x2', 1, true), text)
 assert(text:find('Blizzard_Tracker.lua:20', 1, true), 'the call stack shows which code moved it')
 assert(text:find('MultiBarLeft shown', 1, true), 'bar state at that moment is recorded')
+assert(text:find('game bar width 100', 1, true), 'the value the game itself computes is recorded')
 
 -- A hidden bar or a tracker placed elsewhere is not an overlap.
 w.env.MultiBarLeft.hidden, w.env.MultiBarRight.hidden = true, true

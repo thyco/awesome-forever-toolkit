@@ -48,11 +48,14 @@ end
 
 function Overlap:Note(event)
     local log = self.log
-    local last = log[#log]
-    if last and last.event == event then
-        -- Bursts of one event must not push the rest of the history out.
-        last.count, last.time = last.count + 1, GetTime()
-        return
+    -- Bursts of one event, or two alternating ones, must not push the rest of
+    -- the history out.
+    for index = #log, math.max(1, #log - 1), -1 do
+        local recent = log[index]
+        if recent.event == event then
+            recent.count, recent.time = recent.count + 1, GetTime()
+            return
+        end
     end
 
     log[#log + 1] = {event = event, count = 1, time = GetTime(), combat = InCombatLockdown() and true or false}
@@ -98,10 +101,19 @@ local function barState()
         local bar = _G[name]
         if type(bar) == 'table' then
             local default = Client.Boolean(Client.Read(bar.IsInDefaultPosition, bar))
+            -- The game derives the container offset from these two numbers.
+            local ok, _, _, _, x = pcall(bar.GetPoint, bar, 1)
+            local width = Client.Number(Client.Read(bar.GetWidth, bar))
             parts[#parts + 1] = name .. (Client.Read(bar.IsShown, bar) == true and ' shown' or ' hidden')
                 .. (default == true and ', default position' or default == false and ', moved' or '')
+                .. string.format(', width %s, x %s', width and string.format('%.0f', width) or '?',
+                    ok and Client.Number(x) and string.format('%.0f', x) or '?')
         end
     end
+    local util = _G.EditModeUtil
+    local ok, width = pcall(function() return util:GetRightActionBarWidth() end)
+    parts[#parts + 1] = 'game bar width ' .. (ok and Client.Number(width) and string.format('%.0f', width)
+        or ok and 'unreadable' or 'unavailable')
     return table.concat(parts, '; ')
 end
 
@@ -137,7 +149,8 @@ function Overlap:Moved()
     move.count = move.count + 1
     move.time = GetTime()
     move.bars = barState()
-    move.stack = type(debugstack) == 'function' and debugstack(3, 12, 0) or nil
+    -- The bottom of the stack shows what started the layout, so keep more of it.
+    move.stack = type(debugstack) == 'function' and debugstack(3, 5, 12) or nil
 end
 
 function Overlap:Check()
@@ -177,7 +190,7 @@ function Overlap:Diagnostics()
             GetTime() - move.time, move.bars))
         local shown = 0
         for entry in (Client.String(move.stack) and move.stack or ''):gmatch('[^\r\n]+') do
-            if shown < 10 then
+            if shown < 18 then
                 print('    ' .. entry:gsub('^%s+', ''):gsub('Interface/AddOns/', ''):gsub('|', '||'))
                 shown = shown + 1
             end
