@@ -86,4 +86,39 @@ assert(text:find('game bar width 100', 1, true), 'the value the game itself comp
 w.env.MultiBarLeft.hidden, w.env.MultiBarRight.hidden = true, true
 w:tick(1.1)
 assert(not overlap.active)
+-- The game parks the container at the screen edge when it lays out while the
+-- side bars are not visible, and does not revisit it when they come back.
+w.env.MultiBarLeft.hidden, w.env.MultiBarRight.hidden = false, false
+local anchor = {'TOPRIGHT', w.env.UIParent, 'TOPRIGHT', -5, -260}
+container.GetPoint = function() return table.unpack(anchor) end
+local set = container.SetPoint
+container.SetPoint = function(self, point, relative, relativePoint, x, y)
+    anchor = {point, relative, relativePoint, x, y}
+    -- The tracker follows its container on screen.
+    if x == -105 then tracker.rect.left, tracker.rect.right = 1500, 1790 end
+    return set(self, point, relative, relativePoint, x, y)
+end
+
+w.env.EditModeUtil.GetRightActionBarWidth = function() return 0 end
+w:tick(1.1)
+assert(anchor[4] == -5, 'no correction while the game itself sees no side bars')
+
+w.env.EditModeUtil.GetRightActionBarWidth = function() return 100 end
+w.combat = true
+w:tick(1.1)
+assert(anchor[4] == -5, 'never moved in combat')
+
+w.combat = false
+w.messages = {}
+w:tick(1.1)
+assert(anchor[4] == -105 and anchor[5] == -260, 'container is put back left of the side bars')
+assert(not overlap.active and #w.messages == 0, 'a corrected layout is not reported as an overlap')
+local corrections = overlap.corrections
+w:tick(1.1)
+assert(overlap.corrections == corrections, 'a correct anchor is left alone')
+
+anchor = {'TOPLEFT', w.env.UIParent, 'TOPLEFT', 40, -260}
+w:tick(1.1)
+assert(anchor[1] == 'TOPLEFT' and anchor[4] == 40, 'an anchor the game did not choose is never touched')
+
 print('quest tracker overlap detector: PASS')

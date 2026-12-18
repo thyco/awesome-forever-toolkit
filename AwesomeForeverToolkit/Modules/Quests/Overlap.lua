@@ -18,9 +18,10 @@ local events = {'PLAYER_ENTERING_WORLD', 'PLAYER_REGEN_DISABLED', 'PLAYER_REGEN_
     'SCENARIO_UPDATE', 'TRACKED_ACHIEVEMENT_LIST_CHANGED', 'UPDATE_UI_WIDGET'}
 
 -- Screen-space rectangle of a shown frame, or nil when any part is unreadable.
-local function rect(name)
+local function rect(name, visible)
     local frame = _G[name]
     if type(frame) ~= 'table' or Client.Read(frame.IsShown, frame) ~= true then return nil end
+    if visible and Client.Read(frame.IsVisible, frame) ~= true then return nil end
 
     local scale = Client.Number(Client.Read(frame.GetEffectiveScale, frame)) or 1
     local result = {}
@@ -37,7 +38,7 @@ function Overlap:Find()
     if not tracker then return false end
 
     for _, name in ipairs(bars) do
-        local bar = rect(name)
+        local bar = rect(name, true)
         if bar and tracker.right > bar.left + 1 and tracker.left < bar.right - 1
             and tracker.top > bar.bottom + 1 and tracker.bottom < bar.top - 1 then
             return name
@@ -167,8 +168,38 @@ function Overlap:Moved()
     move.stack = type(debugstack) == 'function' and debugstack(3, 5, 12) or nil
 end
 
+-- The game positions the tracker's container at "side bar width + 5" from the
+-- screen edge on every tracker update, counting only bars that are visible.
+-- While an NPC quest window is open the side bars are not visible, so an
+-- update in that moment parks the container at the edge, over the bars, and
+-- nothing revisits it once they are back. Redo the game's own calculation.
+function Overlap:Correct()
+    local container, util = self.container, _G.EditModeUtil
+    if not container or type(util) ~= 'table' or InCombatLockdown() then return end
+
+    local ok, width = pcall(function() return util:GetRightActionBarWidth() end)
+    width = ok and Client.Number(width)
+    -- Zero means the game sees no side bars right now; its position is then right.
+    if not width or width <= 0 then return end
+    if Client.Number(Client.Read(container.GetNumPoints, container)) ~= 1 then return end
+
+    local read, point, relative, relativePoint, x, y = pcall(container.GetPoint, container, 1)
+    if not read or point ~= 'TOPRIGHT' or relativePoint ~= 'TOPRIGHT' or relative ~= _G.UIParent
+        or not Client.Number(x) or not Client.Number(y) then
+        return
+    end
+
+    local wanted = -width - 5
+    if math.abs(x - wanted) < 0.5 then return end
+
+    container:SetPoint('TOPRIGHT', _G.UIParent, 'TOPRIGHT', wanted, y)
+    self.corrections = (self.corrections or 0) + 1
+    self:Note('toolkit corrected tracker position')
+end
+
 function Overlap:Check()
     self:Watch()
+    self:Correct()
     local bar = self:Find()
     if bar and not self.active then
         self.detected = GetTime()
@@ -183,6 +214,7 @@ function Overlap:Check()
 end
 
 function Overlap:Diagnostics()
+    print('Tracker position corrections this session: ' .. (self.corrections or 0))
     print('Tracker placement: ' .. (self.active and ('overlapping ' .. self.active) or 'clear of the side bars')
         .. ' | quest enhancements ' .. (addon.Config.Get('enabled') and 'on' or 'off')
         .. ' | in combat ' .. tostring(InCombatLockdown() and true or false))
@@ -235,6 +267,7 @@ function Overlap:Start()
         local visible = type(bar) == 'table' and Client.Read(bar.IsVisible, bar) == true
         if self.barsVisible ~= nil and visible ~= self.barsVisible then
             self:Note(visible and 'side bars became visible' or 'side bars became NOT visible')
+            if visible then self:Correct() end
         end
         self.barsVisible = visible
 
