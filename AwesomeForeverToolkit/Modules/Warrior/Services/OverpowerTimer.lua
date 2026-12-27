@@ -12,7 +12,7 @@ addon.OverpowerTimer = Timer
 
 local unpack = unpack or table.unpack
 -- The bar sits inside the button, just clear of its border.
-local THICKNESS, INSET = 8, 2
+local THICKNESS, INSET = 12, 2
 local nativeGlow = { 1, 0.82, 0.29 }
 local edges = {
     LEFT = { vertical = true, first = "TOPLEFT", second = "BOTTOMLEFT" },
