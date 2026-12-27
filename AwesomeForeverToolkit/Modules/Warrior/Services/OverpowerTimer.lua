@@ -77,10 +77,22 @@ end
 -- For diagnostics: whether the bar could be created on the selected button.
 function Timer:State(kind)
     if self.unavailable then return "could not be created: " .. tostring(self.failure) end
-    local button = self.buttons[kind]
-    local entry = button and self.entries[button]
-    if not entry or entry.kind ~= kind then return "not created (no visible button selected)" end
-    return "created / " .. (entry.seen or ("never shown, last decision: " .. tostring(entry.decision)))
+
+    -- The selected button depends on the input mode, and typing a chat command
+    -- can switch a gamepad UI to keyboard. Report every bar that exists.
+    local parts = {}
+    for button, entry in pairs(self.entries) do
+        if entry.kind == kind then
+            local ok, name = pcall(function() return button:GetName() end)
+            parts[#parts + 1] = (ok and addon.Client.String(name) and name or "unnamed button")
+                .. (self.buttons[kind] == button and " (selected now)" or "") .. ": "
+                .. (entry.seen or ("never shown, last decision: " .. tostring(entry.decision)))
+        end
+    end
+    if #parts == 0 then
+        return "not created (selected now: " .. (self.buttons[kind] and "a button" or "none") .. ")"
+    end
+    return table.concat(parts, " | ")
 end
 
 -- What the game actually did with the bar, read one frame after showing it.
@@ -113,10 +125,13 @@ end
 local function layout(entry)
     local edge = edges[addon.Config.Get(entry.kind .. "TimerPosition")] or edges.LEFT
     local frame, button = entry.frame, entry.button
+    -- Follow the visible artwork: a gamepad button's frame is larger than its
+    -- round icon, and a standard button's icon sits inside its border.
+    local area = button.CircleMask or button.icon or button.Icon or button
     entry.vertical = edge.vertical
     frame:ClearAllPoints()
-    frame:SetPoint(edge.first, button, edge.first, inward(edge.first))
-    frame:SetPoint(edge.second, button, edge.second, inward(edge.second))
+    frame:SetPoint(edge.first, area, edge.first, inward(edge.first))
+    frame:SetPoint(edge.second, area, edge.second, inward(edge.second))
     if edge.vertical then frame:SetWidth(THICKNESS) else frame:SetHeight(THICKNESS) end
 
     entry.fill:ClearAllPoints()
