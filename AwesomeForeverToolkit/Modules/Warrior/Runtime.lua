@@ -92,7 +92,8 @@ local function diagnostics()
     for _, item in ipairs({ { "overpower", "Overpower" }, { "revenge", "Revenge" } }) do
         local window = addon.Client.Number(addon.OverpowerTimer:LastWindow(item[1]))
         print(item[2] .. " window: timer set to " .. addon.Config.Get(item[1] .. "TimerSeconds")
-            .. " s / last opening lasted " .. (window and string.format("%.1f s", window) or "not seen yet"))
+            .. " s / last opening lasted " .. (window and string.format("%.1f s", window) or "not seen yet")
+            .. " / bar " .. addon.OverpowerTimer:State(item[1]))
     end
     reactiveDiagnostics("revenge", "Revenge", member(reactive, "revenge"))
     reactiveDiagnostics("execute", "Execute", member(reactive, "execute"))

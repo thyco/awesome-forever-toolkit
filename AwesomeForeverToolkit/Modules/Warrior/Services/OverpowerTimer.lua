@@ -48,10 +48,38 @@ function Timer:LastWindow(kind)
     return window(kind).last
 end
 
+-- The settings preview runs its own short window so the bar can be seen
+-- without a real opening.
+function Timer:Preview(kind, seconds)
+    self.preview = { kind = kind, started = now(), seconds = seconds }
+end
+
+function Timer:ClearPreview()
+    self.preview = nil
+end
+
+function Timer:Previewing(kind)
+    return self.preview ~= nil and self.preview.kind == kind
+end
+
+function Timer:Duration(kind)
+    if self:Previewing(kind) then return self.preview.seconds end
+    return addon.Config.Get(kind .. "TimerSeconds")
+end
+
 function Timer:Remaining(kind)
-    local time, started = now(), window(kind).started
+    local time = now()
+    local started = self:Previewing(kind) and self.preview.started or window(kind).started
     if not started or not time then return 0 end
-    return math.max(0, started + addon.Config.Get(kind .. "TimerSeconds") - time)
+    return math.max(0, started + self:Duration(kind) - time)
+end
+
+-- For diagnostics: whether the bar could be created on the selected button.
+function Timer:State(kind)
+    if self.unavailable then return "could not be created" end
+    local button = self.buttons[kind]
+    local entry = button and self.entries[button]
+    return entry and entry.kind == kind and "ready" or "not created (no visible button selected)"
 end
 
 -- Call with the game's current opening state. A new opening starts the window;
@@ -92,7 +120,7 @@ local function draw(entry)
         return
     end
 
-    entry.fraction = math.min(1, remaining / addon.Config.Get(entry.kind .. "TimerSeconds"))
+    entry.fraction = math.min(1, remaining / Timer:Duration(entry.kind))
     local read = entry.vertical and entry.frame.GetHeight or entry.frame.GetWidth
     local ok, length = pcall(read, entry.frame)
     length = ok and addon.Client.Number(length) or 36
@@ -169,4 +197,5 @@ end
 function Timer:Stop()
     for _, kind in ipairs(self.kinds) do self:Set(kind, nil, false) end
     self.windows = {}
+    self.preview = nil
 end

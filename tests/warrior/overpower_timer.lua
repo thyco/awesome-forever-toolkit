@@ -37,6 +37,20 @@ assert(point[1] == "BOTTOMLEFT" and point[2] == button and point[3] == "BOTTOMLE
 
 local function frame() entry.frame.scripts.OnUpdate(entry.frame, 0.1) end
 
+-- Preview: the bar drains with the three-second glow preview, with no opening needed.
+local ok = addon.ReactiveAbilities:Preview("overpower")
+H.equal(ok, true)
+H.equal(entry.frame.visible, true, "the preview shows the bar with the glow")
+H.equal(timer:Remaining("overpower"), 3)
+world.time = 101.5
+frame()
+H.equal(entry.fraction, 0.5, "the preview bar drains over the preview")
+world.time = 103.1
+world:tick(0.2)
+H.equal(entry.frame.visible, false, "the bar leaves with the preview")
+H.equal(timer:Remaining("overpower"), 0)
+world.time = 100
+
 world.opening = 1
 world:fire("UNIT_POWER_UPDATE", "player")
 H.equal(world.glowActive[button], true, "the opening glows in Berserker Stance")

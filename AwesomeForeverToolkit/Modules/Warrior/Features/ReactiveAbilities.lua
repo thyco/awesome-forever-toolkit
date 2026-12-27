@@ -103,6 +103,7 @@ end
 function ReactiveAbilities:ClearPreview()
     if self.preview then
         addon.Glow.ClearOwner("warrior:preview")
+        addon.OverpowerTimer:ClearPreview()
         self.preview = nil
     end
 end
@@ -128,6 +129,10 @@ function ReactiveAbilities:Preview(kind, requestedMode)
     self:ClearPreview()
     addon.Glow.Prepare(button)
     self.preview = { kind = kind, button = button, uiMode = uiMode, expires = GetTime() + 3 }
+    if addon.OverpowerTimer:Supports(kind) then
+        addon.OverpowerTimer:Prepare(kind, button)
+        addon.OverpowerTimer:Preview(kind, 3)
+    end
     self:Refresh()
 
     return true
@@ -272,8 +277,15 @@ function ReactiveAbilities:Refresh()
             local opening = signal == "usable" or signal == "low-rage" or signal == "opening" or signal == "overlay"
                 or (kind == "overpower" and addon.ReactiveSpells.Opening())
             addon.OverpowerTimer:Observe(kind, opening)
+            -- A preview shows the bar like the glow, in the color the preview glow uses.
+            local previewing = self.preview ~= nil and self.preview.kind == kind and self.preview.button == button
+            local barColor = color
+            if previewing and not style then
+                local fallback = definition.colors.battle or definition.colors.defensive
+                barColor = not addon.Config.Get(fallback.native) and addon.Config.GetColor(fallback.custom) or nil
+            end
             addon.OverpowerTimer:Set(kind, button,
-                status.active and addon.Config.Get(kind .. "TimerEnabled"), color)
+                (status.active or previewing) and addon.Config.Get(kind .. "TimerEnabled"), barColor)
         end
 
         self.status[kind] = status
