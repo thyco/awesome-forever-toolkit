@@ -54,6 +54,7 @@ Modules/Warrior/Config.lua
 Modules/Warrior/Services/Stance.lua
 Modules/Warrior/Services/StanceIcon.lua
 Modules/Warrior/Services/ReactiveSpells.lua
+Modules/Warrior/Services/OverpowerTimer.lua
 Modules/Warrior/Services/BattleShoutIcon.lua
 Modules/Warrior/Features/BattleShoutReminder.lua
 Modules/Warrior/Features/ReactiveAbilities.lua

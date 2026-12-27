@@ -105,6 +105,13 @@ function ReactiveSpells.ObserveCooldownEvent()
     end
 end
 
+-- Forever exposes the Warrior's current Overpower opening as a combo point,
+-- in every stance.
+function ReactiveSpells.Opening()
+    local opening = nonnegative(read(UnitPower, "player", 4))
+    return opening ~= nil and opening == math.floor(opening) and opening > 0
+end
+
 local function signalFor(id, kind, mode)
     if mode == "usable" then
         local api = spellAPI("IsSpellUsable")
@@ -127,10 +134,8 @@ local function signalFor(id, kind, mode)
     end
 
     if kind == "overpower" then
-        -- Forever exposes the Warrior's current opening as a combo point,
-        -- even when Berserker Stance makes the spell itself unusable.
-        local opening = nonnegative(read(UnitPower, "player", 4))
-        if opening and opening == math.floor(opening) and opening > 0 then
+        -- The opening exists even when Berserker Stance makes the spell itself unusable.
+        if ReactiveSpells.Opening() then
             return "opening"
         end
     end

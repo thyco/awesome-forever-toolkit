@@ -25,11 +25,17 @@ local defaults = {
     overpowerBattleGlowColor = "ffffd24a",
     overpowerBerserkerNativeColor = false,
     overpowerBerserkerGlowColor = "ffff0000",
+    overpowerTimerEnabled = true,
+    overpowerTimerPosition = "LEFT",
+    overpowerTimerSeconds = 5,
     revengeEnabled = true,
     revengeBar = 0,
     revengeButton = 1,
     revengeNativeColor = true,
     revengeGlowColor = "ff00bfa5",
+    revengeTimerEnabled = true,
+    revengeTimerPosition = "LEFT",
+    revengeTimerSeconds = 5,
     executeEnabled = true,
     executeBar = 0,
     executeButton = 1,
@@ -95,6 +101,14 @@ local function validValue(key, value)
 
     if key == "iconSize" or key == "stanceIconSize" then
         return value >= 16 and value <= 128 and value % 4 == 0
+    end
+
+    if key == "overpowerTimerPosition" or key == "revengeTimerPosition" then
+        return value == "LEFT" or value == "RIGHT" or value == "TOP" or value == "BOTTOM"
+    end
+
+    if key == "overpowerTimerSeconds" or key == "revengeTimerSeconds" then
+        return value >= 2 and value <= 10 and (value * 2) == math.floor(value * 2)
     end
 
     if key == "shieldCornerPosition" then

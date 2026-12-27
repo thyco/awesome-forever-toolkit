@@ -242,6 +242,7 @@ function ReactiveAbilities:Refresh()
         local shown = button and visible(button)
         if button and shown and canPrepare then
             addon.Glow.Prepare(button)
+            if addon.OverpowerTimer:Supports(kind) then addon.OverpowerTimer:Prepare(kind, button) end
         end
 
         local status = emptyStatus()
@@ -263,6 +264,16 @@ function ReactiveAbilities:Refresh()
         if button then
             addon.Glow.Set(button, definition.owner, status.active)
             if uiMode == "gamepad" then addon.Glow.RefreshGeometry(button) end
+        end
+        if addon.OverpowerTimer:Supports(kind) then
+            -- The window opens with the game's signal, even while the ability's
+            -- own cooldown or the stance still keeps the glow off.
+            local signal = status.signal
+            local opening = signal == "usable" or signal == "low-rage" or signal == "opening" or signal == "overlay"
+                or (kind == "overpower" and addon.ReactiveSpells.Opening())
+            addon.OverpowerTimer:Observe(kind, opening)
+            addon.OverpowerTimer:Set(kind, button,
+                status.active and addon.Config.Get(kind .. "TimerEnabled"), color)
         end
 
         self.status[kind] = status
@@ -309,6 +320,7 @@ function ReactiveAbilities:Stop()
     for _, kind in ipairs(order) do
         addon.Glow.ClearOwner(definitions[kind].owner)
     end
+    addon.OverpowerTimer:Stop()
 
     self.buttons = {}
     self.status = { stance = "unknown", overpower = emptyStatus(),

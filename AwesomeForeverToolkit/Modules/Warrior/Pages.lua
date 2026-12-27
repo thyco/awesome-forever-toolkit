@@ -50,6 +50,16 @@ root.Window:RegisterPage({
                     layout:Field("Checkbox", item.value .. "NativeColor", "Use Blizzard native glow")
                     layout:Field("Color", item.value .. "GlowColor", "Custom glow color")
                 end
+                if addon.OverpowerTimer:Supports(item.value) then
+                    layout:Heading("Opening timer")
+                    layout:Text("A bar along one edge of the button drains while the opening lasts, in the glow's color. The game does not report the window length, so it runs for the time set here.")
+                    layout:Field("Checkbox", item.value .. "TimerEnabled", "Show draining bar")
+                    layout:Field("Dropdown", item.value .. "TimerPosition", "Bar position", {
+                        {value = "LEFT", label = "Left"}, {value = "RIGHT", label = "Right"},
+                        {value = "TOP", label = "Top"}, {value = "BOTTOM", label = "Bottom"},
+                    })
+                    layout:Field("Dropdown", item.value .. "TimerSeconds", "Window length", W.Options(2, 10, 0.5, "", " seconds"))
+                end
                 if item.value == "victoryRush" then
                     layout:Field("Checkbox", "victoryRushCombatOnly", "Only show in combat")
                 end

@@ -1,0 +1,172 @@
+local _, root = ...
+local addon = root.modules.Warrior
+-- A draining bar along one inner edge of a reactive ability's button for the
+-- length of its opening (Overpower, Revenge). The game reports that an opening
+-- exists, not how long it lasts, so the bar runs a configured window from the
+-- moment the opening appears. The glow keeps following the game's own signal;
+-- the bar is an estimate on top of it.
+local Timer = { entries = {}, windows = {}, buttons = {} }
+addon.OverpowerTimer = Timer
+
+local unpack = unpack or table.unpack
+-- The bar sits inside the button, just clear of its border.
+local THICKNESS, INSET = 4, 2
+local nativeGlow = { 1, 0.82, 0.29 }
+local edges = {
+    LEFT = { vertical = true, first = "TOPLEFT", second = "BOTTOMLEFT" },
+    RIGHT = { vertical = true, first = "TOPRIGHT", second = "BOTTOMRIGHT" },
+    TOP = { vertical = false, first = "TOPLEFT", second = "TOPRIGHT" },
+    BOTTOM = { vertical = false, first = "BOTTOMLEFT", second = "BOTTOMRIGHT" },
+}
+Timer.edges = edges
+Timer.kinds = { "overpower", "revenge" }
+
+-- Offset that moves a corner towards the middle of the button.
+local function inward(corner)
+    return corner:find("LEFT", 1, true) and INSET or -INSET, corner:find("TOP", 1, true) and -INSET or INSET
+end
+
+local function now()
+    local ok, value = pcall(GetTime)
+    return ok and addon.Client.Number(value) or nil
+end
+
+local function window(kind)
+    local state = Timer.windows[kind]
+    if not state then
+        state = {}
+        Timer.windows[kind] = state
+    end
+    return state
+end
+
+function Timer:Supports(kind)
+    return kind == "overpower" or kind == "revenge"
+end
+
+function Timer:LastWindow(kind)
+    return window(kind).last
+end
+
+function Timer:Remaining(kind)
+    local time, started = now(), window(kind).started
+    if not started or not time then return 0 end
+    return math.max(0, started + addon.Config.Get(kind .. "TimerSeconds") - time)
+end
+
+-- Call with the game's current opening state. A new opening starts the window;
+-- its end records how long the game really kept it, for calibration.
+function Timer:Observe(kind, opening)
+    local time, state = now(), window(kind)
+    if opening and not state.started then
+        state.started = time
+    elseif not opening and state.started then
+        if time then state.last = time - state.started end
+        state.started = nil
+    end
+end
+
+local function layout(entry)
+    local edge = edges[addon.Config.Get(entry.kind .. "TimerPosition")] or edges.LEFT
+    local frame, button = entry.frame, entry.button
+    entry.vertical = edge.vertical
+    frame:ClearAllPoints()
+    frame:SetPoint(edge.first, button, edge.first, inward(edge.first))
+    frame:SetPoint(edge.second, button, edge.second, inward(edge.second))
+    if edge.vertical then frame:SetWidth(THICKNESS) else frame:SetHeight(THICKNESS) end
+
+    entry.fill:ClearAllPoints()
+    if edge.vertical then
+        entry.fill:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+        entry.fill:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    else
+        entry.fill:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+        entry.fill:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    end
+end
+
+local function draw(entry)
+    local remaining = Timer:Remaining(entry.kind)
+    if remaining <= 0 then
+        entry.frame:Hide()
+        return
+    end
+
+    entry.fraction = math.min(1, remaining / addon.Config.Get(entry.kind .. "TimerSeconds"))
+    local read = entry.vertical and entry.frame.GetHeight or entry.frame.GetWidth
+    local ok, length = pcall(read, entry.frame)
+    length = ok and addon.Client.Number(length) or 36
+    local size = math.max(0.5, length * entry.fraction)
+    if entry.vertical then entry.fill:SetHeight(size) else entry.fill:SetWidth(size) end
+end
+
+function Timer:Prepare(kind, button)
+    if not button or not addon.Client.Readable(button) or self.unavailable or InCombatLockdown() then return end
+
+    local existing = self.entries[button]
+    if existing then
+        if existing.kind ~= kind then
+            existing.kind = kind
+            layout(existing)
+        end
+        return
+    end
+
+    local frame
+    local ok, entry = pcall(function()
+        frame = CreateFrame("Frame", nil, button)
+        frame:Hide()
+        frame:SetFrameLevel(button:GetFrameLevel() + 8)
+        frame:EnableMouse(false)
+
+        local back = frame:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints(frame)
+        back:SetColorTexture(0, 0, 0, 0.6)
+        local fill = frame:CreateTexture(nil, "ARTWORK")
+
+        local created = { frame = frame, fill = fill, button = button, kind = kind }
+        layout(created)
+        -- Runs only while the bar is shown.
+        frame:SetScript("OnUpdate", function() draw(created) end)
+        return created
+    end)
+
+    if ok then
+        self.entries[button] = entry
+    else
+        if frame then pcall(frame.Hide, frame) end
+        self.unavailable = true
+    end
+end
+
+function Timer:ApplySettings()
+    for _, entry in pairs(self.entries) do layout(entry) end
+end
+
+-- color is the glow's custom color, or nil for the native gold glow.
+function Timer:Set(kind, button, active, color)
+    local previous = self.buttons[kind]
+    if previous and previous ~= button then
+        local old = self.entries[previous]
+        if old and old.kind == kind then old.frame:Hide() end
+    end
+    self.buttons[kind] = button
+
+    local entry = button and self.entries[button]
+    if not entry or entry.kind ~= kind then return end
+    if not active or self:Remaining(kind) <= 0 then
+        entry.frame:Hide()
+        return
+    end
+
+    local red, green, blue = unpack(color or nativeGlow)
+    entry.color = { red, green, blue }
+    entry.fill:SetColorTexture(red, green, blue, 1)
+    draw(entry)
+    entry.frame:Show()
+end
+
+function Timer:Stop()
+    for _, kind in ipairs(self.kinds) do self:Set(kind, nil, false) end
+    self.windows = {}
+end

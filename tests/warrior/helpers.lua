@@ -60,6 +60,8 @@ function H.new()
             function texture:SetPoint(...) self.point = { ... } end
             function texture:ClearAllPoints() self.point = nil end
             function texture:SetColorTexture(...) self.color = { ... } end
+            function texture:SetHeight(height) self.height = height end
+            function texture:SetWidth(width) self.width = width end
             function texture:SetVertexColor(...) self.vertexColor = { ... } end
             function texture:SetSize(width, height) self.width, self.height = width, height end
             function texture:SetTexCoord(...) self.texCoords = { ... } end
