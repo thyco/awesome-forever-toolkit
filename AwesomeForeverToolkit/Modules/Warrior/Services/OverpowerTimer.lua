@@ -76,10 +76,26 @@ end
 
 -- For diagnostics: whether the bar could be created on the selected button.
 function Timer:State(kind)
-    if self.unavailable then return "could not be created" end
+    if self.unavailable then return "could not be created: " .. tostring(self.failure) end
     local button = self.buttons[kind]
     local entry = button and self.entries[button]
-    return entry and entry.kind == kind and "ready" or "not created (no visible button selected)"
+    if not entry or entry.kind ~= kind then return "not created (no visible button selected)" end
+    return "created / " .. (entry.seen or ("never shown, last decision: " .. tostring(entry.decision)))
+end
+
+-- What the game actually did with the bar, read one frame after showing it.
+local function describe(entry)
+    local function read(method, ...)
+        local ok, first, second = pcall(entry.frame[method], entry.frame, ...)
+        if ok and addon.Client.Readable(first) then return first, second end
+    end
+    local width, height = addon.Client.Number(read("GetWidth")), addon.Client.Number(read("GetHeight"))
+    local left, bottom = addon.Client.Number(read("GetLeft")), addon.Client.Number(read("GetBottom"))
+    return string.format("last shown %sx%s at %s,%s / level %s / strata %s / visible %s / alpha %s",
+        width and string.format("%.0f", width) or "?", height and string.format("%.0f", height) or "?",
+        left and string.format("%.0f", left) or "?", bottom and string.format("%.0f", bottom) or "?",
+        tostring((read("GetFrameLevel"))), tostring((read("GetFrameStrata"))), tostring((read("IsVisible"))),
+        tostring((read("GetEffectiveAlpha"))))
 end
 
 -- Call with the game's current opening state. A new opening starts the window;
@@ -155,7 +171,14 @@ function Timer:Prepare(kind, button)
         local created = { frame = frame, fill = fill, button = button, kind = kind }
         layout(created)
         -- Runs only while the bar is shown.
-        frame:SetScript("OnUpdate", function() draw(created) end)
+        frame:SetScript("OnUpdate", function()
+            draw(created)
+            if created.describe then
+                created.describe = nil
+                local ok, text = pcall(describe, created)
+                created.seen = ok and text or ("shown, but unreadable: " .. tostring(text))
+            end
+        end)
         return created
     end)
 
@@ -164,6 +187,7 @@ function Timer:Prepare(kind, button)
     else
         if frame then pcall(frame.Hide, frame) end
         self.unavailable = true
+        self.failure = entry
     end
 end
 
@@ -183,10 +207,13 @@ function Timer:Set(kind, button, active, color)
     local entry = button and self.entries[button]
     if not entry or entry.kind ~= kind then return end
     if not active or self:Remaining(kind) <= 0 then
+        entry.decision = not active and "glow off or bar disabled" or "no time left in the window"
         entry.frame:Hide()
         return
     end
 
+    entry.decision = "shown"
+    entry.describe = true
     local red, green, blue = unpack(color or nativeGlow)
     entry.color = { red, green, blue }
     entry.fill:SetColorTexture(red, green, blue, 1)
