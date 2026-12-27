@@ -27,7 +27,7 @@ local addon = world:loadManifest()
 world:fire("PLAYER_LOGIN")
 local timer = addon.OverpowerTimer
 assert(timer, "OverpowerTimer must load")
-local entry = timer.entries[button]
+local entry = timer.entries.overpower[button]
 assert(entry, "the bar is created with the glow, outside combat")
 assert(not entry.frame.visible, "no opening, no bar")
 H.equal(entry.vertical, true, "the default edge is a vertical one")
@@ -126,7 +126,7 @@ end
 world.revengeCooldown = true
 world.usable[6572] = true
 world:fire("UPDATE_SHAPESHIFT_FORM")
-local revenge = timer.entries[revengeButton]
+local revenge = timer.entries.revenge[revengeButton]
 assert(revenge and revenge.kind == "revenge", "Revenge gets its own bar")
 H.equal(world.glowActive[revengeButton], false, "no glow during Revenge's own cooldown")
 H.equal(revenge.frame.visible, false)
@@ -144,4 +144,20 @@ world.usable[6572] = false
 world:fire("SPELL_UPDATE_USABLE")
 H.equal(revenge.frame.visible, false)
 H.equal(timer:LastWindow("revenge"), 2)
+-- Stance paging puts Overpower and Revenge on the same button frame. Each
+-- ability must keep its own bar there.
+addon.Config.Set("revengeButton", 1)
+world.stanceID = 19
+world.usable = {}
+world.opening = 0
+world:fire("UPDATE_SHAPESHIFT_FORM")
+world.time = 140
+world.opening = 1
+world:fire("UNIT_POWER_UPDATE", "player")
+assert(timer.entries.revenge[button], "Revenge gets a bar on the shared button")
+assert(timer.entries.overpower[button] == entry, "without replacing Overpower's bar")
+H.equal(entry.frame.visible, true, "Overpower's bar still shows on a button it shares with Revenge")
+H.equal(timer.entries.revenge[button].frame.visible, false)
+assert(addon.OverpowerTimer:State("overpower"):find("last shown", 1, true) or entry.decision == "shown")
+
 print("overpower timer: PASS")

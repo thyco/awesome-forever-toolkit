@@ -5,7 +5,9 @@ local addon = root.modules.Warrior
 -- exists, not how long it lasts, so the bar runs a configured window from the
 -- moment the opening appears. The glow keeps following the game's own signal;
 -- the bar is an estimate on top of it.
-local Timer = { entries = {}, windows = {}, buttons = {} }
+-- entries[kind][button]: stance paging can put two abilities on one button frame,
+-- so each ability keeps its own bar there.
+local Timer = { entries = { overpower = {}, revenge = {} }, windows = {}, buttons = {} }
 addon.OverpowerTimer = Timer
 
 local unpack = unpack or table.unpack
@@ -81,8 +83,8 @@ function Timer:State(kind)
     -- The selected button depends on the input mode, and typing a chat command
     -- can switch a gamepad UI to keyboard. Report every bar that exists.
     local parts = {}
-    for button, entry in pairs(self.entries) do
-        if entry.kind == kind then
+    for button, entry in pairs(self.entries[kind] or {}) do
+        do
             local ok, name = pcall(function() return button:GetName() end)
             parts[#parts + 1] = (ok and addon.Client.String(name) and name or "unnamed button")
                 .. (self.buttons[kind] == button and " (selected now)" or "") .. ": "
@@ -90,7 +92,8 @@ function Timer:State(kind)
         end
     end
     if #parts == 0 then
-        return "not created (selected now: " .. (self.buttons[kind] and "a button" or "none") .. ")"
+        return "not created (" .. (self.buttons[kind] and "a button is selected, but it has no bar"
+            or "no button is selected in the current input mode") .. ")"
     end
     return table.concat(parts, " | ")
 end
@@ -160,14 +163,8 @@ local function draw(entry)
 end
 
 function Timer:Prepare(kind, button)
-    if not button or not addon.Client.Readable(button) or self.unavailable or InCombatLockdown() then return end
-
-    local existing = self.entries[button]
-    if existing then
-        if existing.kind ~= kind then
-            existing.kind = kind
-            layout(existing)
-        end
+    if not button or not addon.Client.Readable(button) or self.unavailable or InCombatLockdown()
+        or not self.entries[kind] or self.entries[kind][button] then
         return
     end
 
@@ -198,7 +195,7 @@ function Timer:Prepare(kind, button)
     end)
 
     if ok then
-        self.entries[button] = entry
+        self.entries[kind][button] = entry
     else
         if frame then pcall(frame.Hide, frame) end
         self.unavailable = true
@@ -207,20 +204,22 @@ function Timer:Prepare(kind, button)
 end
 
 function Timer:ApplySettings()
-    for _, entry in pairs(self.entries) do layout(entry) end
+    for _, byButton in pairs(self.entries) do
+        for _, entry in pairs(byButton) do layout(entry) end
+    end
 end
 
 -- color is the glow's custom color, or nil for the native gold glow.
 function Timer:Set(kind, button, active, color)
     local previous = self.buttons[kind]
     if previous and previous ~= button then
-        local old = self.entries[previous]
-        if old and old.kind == kind then old.frame:Hide() end
+        local old = self.entries[kind][previous]
+        if old then old.frame:Hide() end
     end
     self.buttons[kind] = button
 
-    local entry = button and self.entries[button]
-    if not entry or entry.kind ~= kind then return end
+    local entry = button and self.entries[kind][button]
+    if not entry then return end
     if not active or self:Remaining(kind) <= 0 then
         entry.decision = not active and "glow off or bar disabled" or "no time left in the window"
         entry.frame:Hide()
