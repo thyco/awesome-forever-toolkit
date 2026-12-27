@@ -172,6 +172,10 @@ function ReactiveAbilities:Initialize()
                 addon.ReactiveSpells.Rebuild()
             end
 
+            if event == "PLAYER_TARGET_CHANGED" then
+                self.targetChanges = (self.targetChanges or 0) + 1
+            end
+
             if event == "SPELL_UPDATE_COOLDOWN" then
                 addon.ReactiveSpells.ObserveCooldownEvent()
             end
@@ -286,6 +290,20 @@ function ReactiveAbilities:Refresh()
             end
             addon.OverpowerTimer:Set(kind, button,
                 (status.active or previewing) and addon.Config.Get(kind .. "TimerEnabled"), barColor)
+        end
+
+        if kind == "overpower" and addon.Config.Get(definition.enabled) then
+            -- Diagnostics: one line per change, read back by /aft warrior.
+            local line = tostring(stance) .. " / " .. status.signal .. " / cooldown " .. status.cooldown
+                .. " / glow " .. (status.active and "on" or "off")
+                .. " / " .. addon.ReactiveSpells.Probe()
+                .. " / target #" .. (self.targetChanges or 0)
+            self.trace = self.trace or {}
+            local last = self.trace[#self.trace]
+            if not last or last.line ~= line then
+                self.trace[#self.trace + 1] = { time = GetTime(), line = line }
+                if #self.trace > 16 then table.remove(self.trace, 1) end
+            end
         end
 
         self.status[kind] = status

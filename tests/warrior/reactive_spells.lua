@@ -290,6 +290,15 @@ higherWorld.usable[11584] = false
 status = higher.Evaluate("overpower", "overlay")
 H.equal(status.ready, true, "Berserker Overpower glows again once the cooldown is over")
 
+-- In combat the game hides how long a running cooldown still lasts, so a
+-- running cooldown usually reads as "unknown", not "blocked".
+higherWorld.cooldowns[11584] = { isActive = true, isEnabled = true }
+status = higher.Evaluate("overpower", "overlay")
+H.equal(status.cooldown, "unknown")
+H.equal(status.ready, false, "Berserker Overpower needs a cooldown that is known to be over")
+H.equal(status.signal, "overlay")
+higherWorld.cooldowns[11584] = { startTime = 0, duration = 0, isActive = false, isEnabled = true }
+
 local absentWorld, absent = setup({ 6572 })
 absentWorld.overlay[7384] = true
 status = absent.Evaluate("overpower", "overlay")
@@ -462,6 +471,7 @@ do
     openingWorld.overlay[7384] = false
     openingWorld.overlay[11584] = false
     openingWorld.opening = 1
+    openingWorld.cooldowns[11584] = { startTime = 0, duration = 0, isActive = false, isEnabled = true }
     openingWorld.env.UnitPower = function(unit, powerType)
         H.equal(unit, "player")
         H.equal(powerType, 4)
@@ -470,7 +480,7 @@ do
     end
 
     local openingStatus = openingSpells.Evaluate("overpower", "overlay")
-    H.equal(openingStatus.ready, true, "readable opening ignores wrong-stance usability and cooldown")
+    H.equal(openingStatus.ready, true, "readable opening ignores wrong-stance usability")
     H.equal(openingStatus.signal, "opening")
 
     openingWorld.opening = 0

@@ -95,6 +95,14 @@ local function diagnostics()
             .. " s / last opening lasted " .. (window and string.format("%.1f s", window) or "not seen yet")
             .. " / bar " .. addon.OverpowerTimer:State(item[1]))
     end
+    local trace = addon.ReactiveAbilities.trace
+    if type(trace) == "table" and #trace > 0 then
+        local now = GetTime()
+        print("Overpower trace (seconds ago / stance / signal / cooldown / glow / raw readings):")
+        for _, entry in ipairs(trace) do
+            print(string.format("  -%.1f  %s", now - entry.time, entry.line))
+        end
+    end
     reactiveDiagnostics("revenge", "Revenge", member(reactive, "revenge"))
     reactiveDiagnostics("execute", "Execute", member(reactive, "execute"))
     reactiveDiagnostics("victoryRush", "Victory Rush", member(reactive, "victoryRush"))

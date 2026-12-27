@@ -112,6 +112,35 @@ function ReactiveSpells.Opening()
     return opening ~= nil and opening == math.floor(opening) and opening > 0
 end
 
+-- Diagnostics: every raw reading the Overpower opening could come from, as
+-- one short text, so /aft warrior can show which of them disagreed.
+function ReactiveSpells.Probe()
+    local function text(value)
+        if value == nil then return "?" end
+        return tostring(value)
+    end
+
+    local id = ReactiveSpells.ids.overpower[1]
+    local usable, noRage = "?", "?"
+    local api = spellAPI("IsSpellUsable")
+    if id and type(api) == "function" then
+        local ok, usableValue, powerValue = pcall(api, id)
+        if ok then
+            usable = text(addon.Client.Boolean(usableValue))
+            noRage = text(addon.Client.Boolean(powerValue))
+        end
+    end
+
+    local overlayAPI = member(C_SpellActivationOverlay, "IsSpellOverlayed")
+    local overlay = id and addon.Client.Boolean(read(overlayAPI, id))
+    local seedOverlay = addon.Client.Boolean(read(overlayAPI, seeds.overpower))
+
+    return "points " .. text(nonnegative(read(UnitPower, "player", 4)))
+        .. " onTarget " .. text(nonnegative(read(GetComboPoints, "player", "target")))
+        .. " usable " .. usable .. " noRage " .. noRage
+        .. " overlay " .. text(overlay) .. "/" .. text(seedOverlay)
+end
+
 local function signalFor(id, kind, mode)
     if mode == "usable" then
         local api = spellAPI("IsSpellUsable")
@@ -257,9 +286,10 @@ function ReactiveSpells.Evaluate(kind, mode)
         if kind == "overpower" then
             -- Battle Stance shows the opening even on cooldown. In Berserker
             -- Stance the glow is a cue to change stance, which is pointless
-            -- while Overpower is known to be on its own cooldown. Unreadable
-            -- cooldown data must not hide a real opening.
-            cooldownAllows = mode ~= "overlay" or cooldown ~= "blocked"
+            -- while Overpower is on its own cooldown. In combat a running
+            -- cooldown mostly reads as "unknown" (its length is hidden), so
+            -- only a cooldown known to be over counts, as for Revenge.
+            cooldownAllows = mode ~= "overlay" or cooldown == "ready"
         end
         local rangeAllows = kind ~= "execute" or range == "skipped" or range == "in"
 
