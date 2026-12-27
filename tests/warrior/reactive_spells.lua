@@ -277,8 +277,18 @@ H.equal(status.ready, true, "overlay does not require castability")
 
 higherWorld.cooldowns[11584] = { startTime = 95, duration = 10, isActive = true, isEnabled = true }
 status = higher.Evaluate("overpower", "overlay")
-H.equal(status.ready, true, "Berserker Overpower overlay glows during its own cooldown")
+H.equal(status.ready, false, "Berserker Overpower waits for its own cooldown: no reason to change stance yet")
 H.equal(status.cooldown, "blocked")
+H.equal(status.signal, "overlay", "the opening itself is still reported, so its window keeps running")
+status = higher.Evaluate("overpower", "usable")
+higherWorld.usable[11584] = true
+status = higher.Evaluate("overpower", "usable")
+H.equal(status.ready, true, "Battle Stance still glows during the cooldown")
+
+higherWorld.cooldowns[11584] = { startTime = 0, duration = 0, isActive = false, isEnabled = true }
+higherWorld.usable[11584] = false
+status = higher.Evaluate("overpower", "overlay")
+H.equal(status.ready, true, "Berserker Overpower glows again once the cooldown is over")
 
 local absentWorld, absent = setup({ 6572 })
 absentWorld.overlay[7384] = true

@@ -253,7 +253,14 @@ function ReactiveSpells.Evaluate(kind, mode)
             or (kind == "overpower" and mode == "overlay" and signal == "opening")
             or (kind ~= "victoryRush"
             and mode == "usable" and signal == "low-rage")
-        local cooldownAllows = kind == "overpower" or kind == "execute" or cooldown == "ready"
+        local cooldownAllows = kind == "execute" or cooldown == "ready"
+        if kind == "overpower" then
+            -- Battle Stance shows the opening even on cooldown. In Berserker
+            -- Stance the glow is a cue to change stance, which is pointless
+            -- while Overpower is known to be on its own cooldown. Unreadable
+            -- cooldown data must not hide a real opening.
+            cooldownAllows = mode ~= "overlay" or cooldown ~= "blocked"
+        end
         local rangeAllows = kind ~= "execute" or range == "skipped" or range == "in"
 
         if result.id == nil or (opportunity and cooldownAllows) then
