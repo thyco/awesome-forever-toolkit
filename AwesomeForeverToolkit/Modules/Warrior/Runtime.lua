@@ -103,6 +103,16 @@ local function diagnostics()
             print(string.format("  -%.1f  %s", now - entry.time, entry.line))
         end
     end
+    local incidents = addon.ReactiveAbilities.incidents
+    if type(incidents) == "table" then
+        local now = GetTime()
+        for number, kept in ipairs(incidents) do
+            print("Overpower false glow " .. number .. " (kept until reload):")
+            for _, entry in ipairs(kept) do
+                print(string.format("  -%.1f  %s", now - entry.time, entry.line))
+            end
+        end
+    end
     reactiveDiagnostics("revenge", "Revenge", member(reactive, "revenge"))
     reactiveDiagnostics("execute", "Execute", member(reactive, "execute"))
     reactiveDiagnostics("victoryRush", "Victory Rush", member(reactive, "victoryRush"))

@@ -109,7 +109,17 @@ end
 -- in every stance.
 function ReactiveSpells.Opening()
     local opening = nonnegative(read(UnitPower, "player", 4))
-    return opening ~= nil and opening == math.floor(opening) and opening > 0
+    if opening == nil or opening ~= math.floor(opening) or opening <= 0 then return false end
+
+    -- The point belongs to one enemy. With several enemies it can sit on one
+    -- that is not the target (it dodged a Cleave, or the target changed), and
+    -- Overpower is then not usable on the target. The per-target count only
+    -- decides once it has shown a point, proving it works on this client.
+    local onTarget = nonnegative(read(GetComboPoints, "player", "target"))
+    if onTarget and onTarget > 0 then ReactiveSpells.targetCountWorks = true end
+    if ReactiveSpells.targetCountWorks and onTarget == 0 then return false end
+
+    return true
 end
 
 -- Diagnostics: every raw reading the Overpower opening could come from, as

@@ -301,8 +301,23 @@ function ReactiveAbilities:Refresh()
             self.trace = self.trace or {}
             local last = self.trace[#self.trace]
             if not last or last.line ~= line then
-                self.trace[#self.trace + 1] = { time = GetTime(), line = line }
+                local entry = { time = GetTime(), line = line, stance = stance, glow = status.active }
+                self.trace[#self.trace + 1] = entry
                 if #self.trace > 16 then table.remove(self.trace, 1) end
+
+                -- Keep the case being hunted: the Berserker glow was on, and
+                -- Battle Stance then found no opening. A busy dungeon fight
+                -- would push it out of the short trace above.
+                if last and last.stance == "berserker" and last.glow and stance == "battle"
+                    and status.signal == "inactive" then
+                    local kept = {}
+                    for index = math.max(1, #self.trace - 7), #self.trace do
+                        kept[#kept + 1] = self.trace[index]
+                    end
+                    self.incidents = self.incidents or {}
+                    self.incidents[#self.incidents + 1] = kept
+                    if #self.incidents > 3 then table.remove(self.incidents, 1) end
+                end
             end
         end
 

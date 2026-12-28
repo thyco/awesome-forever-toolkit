@@ -498,4 +498,37 @@ do
         "failed opening query cannot create a glow")
 end
 
+-- The point belongs to one enemy. With several enemies it can sit on one that
+-- is not the target (it dodged a Cleave, or the target was changed), and then
+-- Overpower cannot be used on the target.
+do
+    local world, spells = setup({ 11584 })
+    world.cooldowns[11584] = { startTime = 0, duration = 0, isActive = false, isEnabled = true }
+    world.env.UnitPower = function() return 1 end
+    world.onTarget = 0
+    world.env.GetComboPoints = function(unit, target)
+        H.equal(unit, "player")
+        H.equal(target, "target")
+
+        return world.onTarget
+    end
+
+    H.equal(spells.Evaluate("overpower", "overlay").ready, true,
+        "a per-target count that never showed a point is not trusted")
+
+    world.onTarget = 1
+    H.equal(spells.Evaluate("overpower", "overlay").ready, true, "point on the target glows")
+
+    world.onTarget = 0
+    local elsewhere = spells.Evaluate("overpower", "overlay")
+    H.equal(elsewhere.ready, false, "point on another enemy does not glow")
+    H.equal(spells.Opening(), false)
+
+    local hidden = {}
+    world.secret[hidden] = true
+    world.onTarget = hidden
+    H.equal(spells.Evaluate("overpower", "overlay").ready, true,
+        "an unreadable per-target count cannot hide the opening")
+end
+
 print("reactive spells: PASS")
