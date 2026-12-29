@@ -142,7 +142,66 @@ function ReactiveAbilities:PreviewGamepad(kind)
     return self:Preview(kind, "gamepad")
 end
 
+-- Diagnostics: one record per Overpower point gained. It answers which
+-- reading tells a point on the target from a point on another enemy: the
+-- game's per-target count, or a dodge reported for the target at that moment.
+function ReactiveAbilities:TracePoints(stance, signal)
+    local points, onTarget = addon.ReactiveSpells.Points()
+    if not points then return end
+
+    local now = GetTime()
+    self.points = self.points or {}
+    if points > (self.lastPoints or 0) then
+        self.points[#self.points + 1] = { time = now, stance = stance, points = points,
+            onTarget = onTarget, battle = "not seen" }
+        if #self.points > 20 then table.remove(self.points, 1) end
+    end
+    self.lastPoints = points
+
+    local entry = self.points[#self.points]
+    if not entry or points == 0 or now - entry.time > 6 then return end
+    if onTarget and onTarget > (entry.onTarget or 0) then entry.onTarget = onTarget end
+    if now - entry.time < 1.5 then
+        for _, key in ipairs({ "targetDodge", "otherDodge" }) do
+            local at = self[key]
+            if at and math.abs(at - entry.time) < 1.5 then entry[key] = at - entry.time end
+        end
+    end
+    if stance == "battle" then
+        if signal == "usable" or signal == "low-rage" then entry.battle = "USABLE"
+        elseif signal == "inactive" and entry.battle ~= "USABLE" then entry.battle = "not usable" end
+    end
+end
+
+function ReactiveAbilities:WatchDodges()
+    if self.dodgeFrame then return end
+    self.dodgeFrame = CreateFrame("Frame")
+    self.dodgeFrame:RegisterEvent("UNIT_COMBAT")
+    self.dodges = { target = 0, other = 0, hidden = 0 }
+    self.dodgeFrame:SetScript("OnEvent", function(_, _, unit, action)
+        if not addon.Client.Readable(unit) or not addon.Client.Readable(action) then
+            self.dodges.hidden = self.dodges.hidden + 1
+            return
+        end
+        if action ~= "DODGE" or type(unit) ~= "string" then return end
+
+        local isTarget = unit == "target"
+        if not isTarget and unit:sub(1, 9) == "nameplate" then
+            local ok, same = pcall(UnitIsUnit, unit, "target")
+            if not ok or not addon.Client.Readable(same) then return end
+            isTarget = same == true
+        elseif not isTarget then
+            return
+        end
+
+        local key = isTarget and "targetDodge" or "otherDodge"
+        self[key] = GetTime()
+        self.dodges[isTarget and "target" or "other"] = self.dodges[isTarget and "target" or "other"] + 1
+    end)
+end
+
 function ReactiveAbilities:Initialize()
+    self:WatchDodges()
     if not self.frame then
         self.frame = CreateFrame("Frame")
         if root.Perf then root.Perf.Instrument(self.frame, "Warrior.Reactive") end
@@ -293,6 +352,7 @@ function ReactiveAbilities:Refresh()
         end
 
         if kind == "overpower" and addon.Config.Get(definition.enabled) then
+            self:TracePoints(stance, status.signal)
             -- Diagnostics: one line per change, read back by /aft warrior.
             local line = tostring(stance) .. " / " .. status.signal .. " / cooldown " .. status.cooldown
                 .. " / glow " .. (status.active and "on" or "off")

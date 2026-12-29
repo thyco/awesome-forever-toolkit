@@ -30,6 +30,50 @@ local function contains(list, id)
     return false
 end
 
+local function watchType(id)
+    return Client.Number(Client.Read(C_QuestLog and C_QuestLog.GetQuestWatchType, id))
+end
+
+-- Diagnostics: which tracked quests disappeared from the watch list while
+-- still in the quest log, and what was going on at that moment.
+local WatchLog = {lost = {}, typeChanges = 0}
+addon.WatchLog = WatchLog
+
+function WatchLog:Observe(event)
+    if Order.moving then return end
+    local list = readWatches()
+    if not list then return end
+
+    local now, types = {}, {}
+    for _, id in ipairs(list) do
+        now[id] = true
+        types[id] = watchType(id)
+    end
+    for id in pairs(self.known or {}) do
+        local onQuest = Client.Boolean(Client.Read(C_QuestLog and C_QuestLog.IsOnQuest, id))
+        if not now[id] and onQuest ~= false then
+            local recovery = AwesomeForeverToolkitCharacterDB and AwesomeForeverToolkitCharacterDB.questWatchRecovery
+            local title = Client.Read(C_QuestLog and C_QuestLog.GetTitleForQuestID, id)
+            self.lost[#self.lost + 1] = (type(date) == 'function' and date('%H:%M:%S') or '?')
+                .. ' ' .. (Client.String(title) and title or tostring(id))
+                .. ' | type ' .. tostring(self.types and self.types[id])
+                .. ' | after ' .. tostring(event) .. ', before that ' .. tostring(self.lastEvent)
+                .. ' | zone ' .. tostring(Client.Read(GetRealZoneText or false))
+                .. ' | toolkit re-add ' .. (recovery and recovery.id == id and 'PENDING' or 'not pending')
+                .. ' | last toolkit reorder ' .. (self.lastMove and string.format('%.1f s ago', GetTime() - self.lastMove) or 'never')
+            if #self.lost > 12 then table.remove(self.lost, 1) end
+        end
+    end
+    self.known, self.types, self.lastEvent = now, types, event
+end
+
+function WatchLog:Diagnostics()
+    print('Quest watch type changed by a toolkit reorder: ' .. self.typeChanges .. ' time(s)'
+        .. (self.typeExample and (' (' .. self.typeExample .. ')') or ''))
+    if #self.lost == 0 then print('No tracked quest was lost this session.') end
+    for _, line in ipairs(self.lost) do print('Lost watch: ' .. line) end
+end
+
 local function currentZones()
     local names = {}
     for _, api in ipairs({GetRealZoneText or false, GetZoneText or false}) do
@@ -136,15 +180,28 @@ function Order:Move(id)
     if not before or not contains(before, id) then return false end
 
     note('toolkit quest reorder')
+    local typeBefore = watchType(id)
+    WatchLog.lastMove = type(GetTime) == 'function' and GetTime() or nil
     AwesomeForeverToolkitCharacterDB.questWatchRecovery = {id = id}
+    -- Events fired inside the removal must not be read as a lost watch.
+    self.moving = true
     pcall(C_QuestLog.RemoveQuestWatch, id)
     local removed = readWatches()
-    if not removed then return false end
+    if not removed then self.moving = nil; return false end
     if contains(removed, id) then
+        self.moving = nil
         AwesomeForeverToolkitCharacterDB.questWatchRecovery = nil
         return false
     end
-    if not self:Recover() then return false end
+    local recovered = self:Recover()
+    self.moving = nil
+    if not recovered then return false end
+
+    local typeAfter = watchType(id)
+    if typeAfter ~= typeBefore then
+        WatchLog.typeChanges = WatchLog.typeChanges + 1
+        WatchLog.typeExample = tostring(typeBefore) .. ' -> ' .. tostring(typeAfter)
+    end
 
     local after = readWatches()
     if not after or #after ~= #before then return false end

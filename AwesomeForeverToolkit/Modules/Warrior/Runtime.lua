@@ -103,6 +103,23 @@ local function diagnostics()
             print(string.format("  -%.1f  %s", now - entry.time, entry.line))
         end
     end
+    local points = addon.ReactiveAbilities.points
+    if type(points) == "table" and #points > 0 then
+        local now = GetTime()
+        local dodges = addon.ReactiveAbilities.dodges or {}
+        print("Overpower points gained (per-target count trusted: "
+            .. tostring(addon.ReactiveSpells.targetCountWorks == true)
+            .. " / dodge reports: target " .. tostring(dodges.target) .. ", other " .. tostring(dodges.other)
+            .. ", hidden " .. tostring(dodges.hidden) .. "):")
+        local function offset(value)
+            return value and string.format("%+.2f s", value) or "none"
+        end
+        for _, entry in ipairs(points) do
+            print(string.format("  -%.0f  %s / points %d / onTarget %s / target dodge %s / other dodge %s / in Battle: %s",
+                now - entry.time, tostring(entry.stance), entry.points, tostring(entry.onTarget),
+                offset(entry.targetDodge), offset(entry.otherDodge), entry.battle))
+        end
+    end
     local incidents = addon.ReactiveAbilities.incidents
     if type(incidents) == "table" then
         local now = GetTime()

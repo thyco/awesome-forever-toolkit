@@ -122,6 +122,11 @@ function ReactiveSpells.Opening()
     return true
 end
 
+-- Diagnostics: the point count, and the count the game reports for the target.
+function ReactiveSpells.Points()
+    return nonnegative(read(UnitPower, "player", 4)), nonnegative(read(GetComboPoints, "player", "target"))
+end
+
 -- Diagnostics: every raw reading the Overpower opening could come from, as
 -- one short text, so /aft warrior can show which of them disagreed.
 function ReactiveSpells.Probe()

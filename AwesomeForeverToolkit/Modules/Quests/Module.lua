@@ -131,6 +131,7 @@ function addon:Start()
         if not self.active then return end
         if event == 'PLAYER_LEVEL_UP' then self.levelUps = self.levelUps + 1 end
 
+        if self.WatchLog then self.WatchLog:Observe(event) end
         self.orderPending = true
         self.Groups:OnChange()
         self:RequestRefresh()
@@ -190,6 +191,7 @@ function addon:Diagnostics(command)
     print('Zone layout fallbacks: ' .. self.Groups.skipped)
     self.Groups:Diagnostics()
     if self.Order.failure then print('Quest sorting: ' .. self.Order.failure) end
+    if self.WatchLog then self.WatchLog:Diagnostics() end
     if self.TrackerOverlap then self.TrackerOverlap:Diagnostics() end
     if type(issecurevariable) == 'function' and QuestObjectiveTracker then
         for _, method in ipairs({'Update', 'GetContentsHeight', 'BuildQuestWatchInfos', 'EnumQuestWatchData', 'OnBlockHeaderClick'}) do
